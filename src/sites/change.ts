@@ -1,9 +1,10 @@
-import { Effect } from "effect";
+import { Duration, Effect, Random, Schedule } from "effect";
 import { renderFragment } from "../badges/render.ts";
+import { FragmentPublisher } from "../hosting/fragment-publisher.ts";
 import { type SiteRecord, SiteStore, type Step, type Version } from "../hosting/site-store.ts";
 import { authorize, authorizeWrite } from "./authorize.ts";
 import { Conflict } from "./errors.ts";
-import { publishLatest } from "./publish.ts";
+import { publishAndRead } from "./publish.ts";
 import { toState } from "./state.ts";
 
 /**
@@ -17,6 +18,16 @@ interface Edit<A> {
   readonly result: A;
 }
 
+/**
+ * A save fails only because another one succeeded, and the write limit bounds how many can. So writers keep
+ * trying, each after a random pause that grows to a second, which spreads them out.
+ */
+const backoff = Schedule.exponential("20 millis").pipe(
+  Schedule.modifyDelay(({ duration }) =>
+    Effect.map(Random.next, (random) => Duration.millis(random * Math.min(Duration.toMillis(duration), 1000))),
+  ),
+);
+
 export const change = <A, E = never, R = never>(
   id: string,
   writeKey: string,
@@ -28,7 +39,8 @@ export const change = <A, E = never, R = never>(
     const edited = edit(site);
     const { next, step, result } = Effect.isEffect(edited) ? yield* edited : edited;
     if (!next) {
-      return { state: toState(site), result };
+      const { target } = yield* FragmentPublisher;
+      return { state: toState(site, target), result };
     }
     const fragment = renderFragment({ id, ...next });
     const written = step
@@ -37,10 +49,8 @@ export const change = <A, E = never, R = never>(
     if (!(yield* written)) {
       return yield* new Conflict({ message: "The Site kept changing at the same time. Try again." });
     }
-    const published = yield* publishLatest(id);
-    const saved = yield* authorize(id, writeKey);
-    return { state: { ...toState(saved), published }, result };
-  }).pipe(Effect.retry({ times: 20, while: (error) => error instanceof Conflict }));
+    return { state: yield* publishAndRead(id, writeKey), result };
+  }).pipe(Effect.retry({ times: 100, schedule: backoff, while: (error) => error instanceof Conflict }));
   // Counted once, however often the change is reapplied.
   return authorizeWrite(id, writeKey).pipe(Effect.andThen(attempt));
 };

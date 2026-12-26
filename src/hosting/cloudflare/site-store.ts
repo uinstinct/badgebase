@@ -17,7 +17,7 @@ const tooLarge = (text: string) => new TextEncoder().encode(text).byteLength > r
 interface Row {
   readonly key_hash: string;
   readonly revision: number;
-  readonly published: number;
+  readonly published_to: string | null;
   readonly badges: string;
   readonly preset: string;
   readonly can_undo: number;
@@ -27,7 +27,7 @@ interface Row {
 const neighbour = (step: string) =>
   `EXISTS (SELECT 1 FROM versions WHERE site_id = s.id AND position = s.position ${step})`;
 
-const findSite = `SELECT s.key_hash, s.revision, s.published, v.badges, v.preset,
+const findSite = `SELECT s.key_hash, s.revision, s.published_to, v.badges, v.preset,
   ${neighbour("- 1")} AS can_undo, ${neighbour("+ 1")} AS can_redo
   FROM sites s JOIN versions v ON v.site_id = s.id AND v.position = s.position WHERE s.id = ?1`;
 
@@ -60,7 +60,7 @@ export const D1SiteStore = Layer.succeed(SiteStore, {
             preset: decodePreset(row.preset),
             canUndo: row.can_undo === 1,
             canRedo: row.can_redo === 1,
-            published: row.published === 1,
+            publishedTo: row.published_to,
           }
         : undefined;
     }),
@@ -85,7 +85,7 @@ export const D1SiteStore = Layer.succeed(SiteStore, {
             "INSERT INTO versions SELECT id, position + 1, ?3, ?4 FROM sites WHERE id = ?1 AND revision = ?2",
           ).bind(id, revision, encoded, preset),
           env.DB.prepare(
-            "UPDATE sites SET position = position + 1, revision = revision + 1, fragment = ?3, published = 0 WHERE id = ?1 AND revision = ?2",
+            "UPDATE sites SET position = position + 1, revision = revision + 1, fragment = ?3, published_to = NULL WHERE id = ?1 AND revision = ?2",
           ).bind(id, revision, fragment),
         ]);
         return update?.meta.changes === 1;
@@ -105,7 +105,7 @@ export const D1SiteStore = Layer.succeed(SiteStore, {
   move: (id, revision, step, fragment) =>
     Effect.promise(async () => {
       const update = await env.DB.prepare(
-        "UPDATE sites SET position = position + ?3, revision = revision + 1, fragment = ?4, published = 0 WHERE id = ?1 AND revision = ?2",
+        "UPDATE sites SET position = position + ?3, revision = revision + 1, fragment = ?4, published_to = NULL WHERE id = ?1 AND revision = ?2",
       )
         .bind(id, revision, step, fragment)
         .run();
@@ -120,12 +120,20 @@ export const D1SiteStore = Layer.succeed(SiteStore, {
       return row ?? undefined;
     }),
 
-  setPublished: (id, published, revision) =>
+  setPublished: (id, publishedTo, revision) =>
     Effect.promise(async () => {
-      await env.DB.prepare(
-        "UPDATE sites SET published = ?2 WHERE id = ?1 AND revision = IFNULL(?3, revision)",
-      )
-        .bind(id, published ? 1 : 0, revision ?? null)
+      await env.DB.prepare("UPDATE sites SET published_to = ?2 WHERE id = ?1 AND revision = ?3")
+        .bind(id, publishedTo, revision)
         .run();
+    }),
+
+  unpublished: (target, limit) =>
+    Effect.promise(async () => {
+      const { results } = await env.DB.prepare(
+        "SELECT id FROM sites WHERE published_to IS NOT ?1 ORDER BY random() LIMIT ?2",
+      )
+        .bind(target, limit)
+        .all<{ id: string }>();
+      return results.map(({ id }) => id);
     }),
 });

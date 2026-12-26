@@ -15,11 +15,15 @@ export const siteStateFields = {
 export const SiteState = Schema.Struct(siteStateFields);
 export type SiteState = typeof SiteState.Type;
 
-export const toState = ({ id, badges, preset, canUndo, canRedo, published }: SiteRecord): SiteState => ({
+/** `target` is where the publisher puts Fragments now. */
+export const toState = (
+  { id, badges, preset, canUndo, canRedo, publishedTo }: SiteRecord,
+  target: string,
+): SiteState => ({
   id,
   badges,
   preset,
   canUndo,
   canRedo,
-  published,
+  published: publishedTo === target,
 });
