@@ -1,7 +1,7 @@
 import { Effect } from "effect";
 import { renderFragment } from "../badges/render.ts";
 import { type SiteRecord, SiteStore, type Step, type Version } from "../hosting/site-store.ts";
-import { authorize } from "./authorize.ts";
+import { authorize, authorizeWrite } from "./authorize.ts";
 import { Conflict } from "./errors.ts";
 import { publishLatest } from "./publish.ts";
 import { toState } from "./state.ts";
@@ -21,8 +21,8 @@ export const change = <A, E = never, R = never>(
   id: string,
   writeKey: string,
   edit: (site: SiteRecord) => Edit<A> | Effect.Effect<Edit<A>, E, R>,
-) =>
-  Effect.gen(function* () {
+) => {
+  const attempt = Effect.gen(function* () {
     const store = yield* SiteStore;
     const site = yield* authorize(id, writeKey);
     const edited = edit(site);
@@ -41,3 +41,6 @@ export const change = <A, E = never, R = never>(
     const saved = yield* authorize(id, writeKey);
     return { state: { ...toState(saved), published }, result };
   }).pipe(Effect.retry({ times: 20, while: (error) => error instanceof Conflict }));
+  // Counted once, however often the change is reapplied.
+  return authorizeWrite(id, writeKey).pipe(Effect.andThen(attempt));
+};
