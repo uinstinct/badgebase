@@ -18,4 +18,10 @@ export class Conflict extends Schema.TaggedError<Conflict>()(
   { httpApiStatus: 409 },
 ) {}
 
+export class PasteTooLarge extends Schema.TaggedError<PasteTooLarge>()(
+  "PasteTooLarge",
+  { message: Schema.String },
+  { httpApiStatus: 413 },
+) {}
+
 export const noSuchSite = new NotFound({ message: "No such Site. Check the site ID." });
