@@ -1,6 +1,7 @@
 import { Effect } from "effect";
 import { Badge, type NewBadge } from "../badges/badge.ts";
 import { parseSnippets } from "../badges/parse.ts";
+import type { SiteKey } from "./authorize.ts";
 import { change } from "./change.ts";
 import { PasteTooLarge } from "./errors.ts";
 
@@ -8,7 +9,7 @@ const pasteLimit = 1_048_576;
 
 const addresses = ({ link, image }: NewBadge) => JSON.stringify([link["href"], image["src"]]);
 
-export const addSnippets = (id: string, writeKey: string, paste: string) =>
+export const addSnippets = (key: SiteKey, paste: string) =>
   Effect.gen(function* () {
     // Run by `change` only once the Write Key and the write limit have passed, and once if reapplied.
     const parse = yield* Effect.cached(
@@ -22,7 +23,7 @@ export const addSnippets = (id: string, writeKey: string, paste: string) =>
           : Effect.sync(() => parseSnippets(paste)),
       ),
     );
-    return yield* change(id, writeKey, (site) =>
+    return yield* change(key, (site) =>
       Effect.map(parse, (parsed) => {
         const known = new Map(site.badges.map((badge) => [addresses(badge), badge]));
         const added: Array<Badge> = [];

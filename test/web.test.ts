@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { createService } from "./service.ts";
+import { createService, snippet } from "./service.ts";
 
 const { server, start, createSite, send } = createService();
 let origin = "";
@@ -36,9 +36,6 @@ const browser = () => {
   };
   return { get: (path: string) => request(path), post, cookie: () => cookie };
 };
-
-const snippet = (name: string) =>
-  `<a href="https://${name}.example/"><img src="https://${name}.example/badge.svg" alt="${name}"></a>`;
 
 const fieldValue = (html: string, id: string) =>
   new RegExp(`id="${id}"[^>]* value="([^"]*)"`).exec(html)?.[1] ?? "";

@@ -63,7 +63,7 @@ const homepage = (check: (html: string) => void, headers: Record<string, string>
 const first = `first-${run}`;
 const second = `second-${run}`;
 const address = (name: string) => `https://${name}.example/badge.svg`;
-const snippet = (name: string) =>
+const served = (name: string) =>
   `<a href="https://${name}.example/p"><img src="${address(name)}" alt="${name}"></a>`;
 
 /** Presses Tab until `target` has focus, as someone without a mouse would. */
@@ -87,7 +87,7 @@ const button = (name: string) => owner.getByRole("button", { name, exact: true }
 
 const addByKeyboard = async (name: string) => {
   await tabTo(owner.locator("#snippets"));
-  await owner.keyboard.insertText(snippet(name));
+  await owner.keyboard.insertText(served(name));
   await activate(button("Add Badges"));
   await owner.getByRole("button", { name: `Remove ${name}` }).waitFor();
 };

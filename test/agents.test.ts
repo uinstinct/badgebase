@@ -1,3 +1,4 @@
+import { readFile } from "node:fs/promises";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createService } from "./service.ts";
 
@@ -8,6 +9,20 @@ beforeAll(async () => {
   origin = (await start()).origin;
 });
 afterAll(() => server.close());
+
+describe("includes/README.md", () => {
+  it("sets up the Edge and Server Includes as the service says to", async () => {
+    const readme = await readFile(`${new URL("..", import.meta.url).pathname}includes/README.md`, "utf8");
+    const blocks = [...readme.matchAll(/```(?:jsonc|js)\n(.*?)```/gs)].map(([, code = ""]) => code.trimEnd());
+    const guide = (await (await server.fetch("/llms.txt")).text()).replace(/^ {4}/gm, "");
+    expect(blocks).toHaveLength(2);
+    for (const block of blocks) {
+      expect(guide).toContain(
+        block.replaceAll("https://badgebase.<you>.workers.dev", origin).replaceAll("<site ID>", "SITE_ID"),
+      );
+    }
+  });
+});
 
 describe("the guide", () => {
   it("is plain text that covers the whole flow, the Includes and the Write Key", async () => {

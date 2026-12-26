@@ -1,3 +1,5 @@
+import { escapeHtml } from "../escape.ts";
+
 /** Markup that is safe to write into a page as it is. Everything else is escaped. */
 export class Html {
   readonly text: string;
@@ -8,14 +10,6 @@ export class Html {
 
 type Value = Html | string | number | false | undefined | ReadonlyArray<Value>;
 
-const escapes: Record<string, string> = {
-  "&": "&amp;",
-  "<": "&lt;",
-  ">": "&gt;",
-  '"': "&quot;",
-  "'": "&#39;",
-};
-
 const render = (value: Value): string => {
   if (value instanceof Html) {
     return value.text;
@@ -24,7 +18,7 @@ const render = (value: Value): string => {
     return "";
   }
   if (typeof value === "string" || typeof value === "number") {
-    return String(value).replace(/[&<>"']/g, (character) => escapes[character] ?? character);
+    return escapeHtml(String(value));
   }
   return value.map(render).join("");
 };

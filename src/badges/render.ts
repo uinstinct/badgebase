@@ -1,7 +1,5 @@
+import { escapeHtml } from "../escape.ts";
 import type { Badge, Preset } from "./badge.ts";
-
-const escapeHtml = (text: string) =>
-  text.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;");
 
 const attributes = (values: Badge["link"]) =>
   Object.entries(values)

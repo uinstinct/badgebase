@@ -1,4 +1,4 @@
-import { Effect } from "effect";
+import { Effect, Option, Schema } from "effect";
 import { HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http";
 import { Preset } from "../badges/badge.ts";
 import type { FragmentPublisher } from "../hosting/fragment-publisher.ts";
@@ -6,6 +6,7 @@ import type { RateLimiter } from "../hosting/rate-limiter.ts";
 import type { SiteStore } from "../hosting/site-store.ts";
 import { hostingServices } from "../http/services.ts";
 import { addSnippets } from "../sites/add.ts";
+import type { SiteKey } from "../sites/authorize.ts";
 import { create } from "../sites/create.ts";
 import { redo, undo } from "../sites/history.ts";
 import { choosePreset } from "../sites/preset.ts";
@@ -32,7 +33,7 @@ const cookieName = "__Host-badgebase";
 
 const cookie = (value: string, maxAge: number) =>
   `${cookieName}=${value}; Path=/; Max-Age=${maxAge}; HttpOnly; Secure; SameSite=Lax`;
-const remember = (id: string, writeKey: string) => cookie(`${id}.${writeKey}`, 31_536_000);
+const remember = ({ id, writeKey }: SiteKey) => cookie(`${id}.${writeKey}`, 31_536_000);
 const forget = cookie("", 0);
 
 // Nothing from a Snippet can run here: scripts come only from our own files. Inline CSS is the Fragment's.
@@ -40,10 +41,26 @@ const contentSecurityPolicy =
   "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src https: data:; " +
   "connect-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'";
 
-const session = (request: HttpServerRequest.HttpServerRequest) => {
-  const [id, writeKey] = (request.cookies[cookieName] ?? "").split(".");
-  return id && writeKey ? { id, writeKey } : undefined;
-};
+const Cookie = Schema.Tuple([Schema.NonEmptyString, Schema.NonEmptyString]);
+const decodeCookie = Schema.decodeUnknownOption(Cookie);
+
+const session = (request: HttpServerRequest.HttpServerRequest): SiteKey | undefined =>
+  Option.getOrUndefined(
+    Option.map(decodeCookie(request.cookies[cookieName]?.split(".")), ([id, writeKey]) => ({ id, writeKey })),
+  );
+
+// A field the browser left out, such as an unchecked choice, reads as empty.
+const Field = Schema.String.pipe(Schema.withDecodingDefaultKey(Effect.succeed("")));
+const Trimmed = Schema.Trim.pipe(Schema.withDecodingDefaultKey(Effect.succeed("")));
+/** Every form about a Site says which one the page was showing. */
+const SiteForm = { site: Field };
+const NoFields = Schema.Struct({});
+const OpenForm = Schema.Struct({ siteId: Trimmed, writeKey: Trimmed });
+const AddForm = Schema.Struct({ ...SiteForm, snippets: Field });
+const MoveForm = Schema.Struct({ ...SiteForm, direction: Schema.Literals(["up", "down"]) });
+const PresetForm = Schema.Struct({ ...SiteForm, preset: Schema.optionalKey(Preset) });
+const PlainForm = Schema.Struct(SiteForm);
+const decodePreset = Schema.decodeUnknownOption(Preset);
 
 type Services =
   SiteStore | FragmentPublisher | RateLimiter | HttpServerRequest.HttpServerRequest | HttpRouter.RouteContext;
@@ -88,10 +105,9 @@ interface Outcome {
   readonly paste?: string;
 }
 
-interface Action {
-  readonly id: string;
-  readonly writeKey: string;
-  readonly field: (name: string) => string;
+interface Action<Form> {
+  readonly key: SiteKey;
+  readonly form: Form;
   readonly params: Readonly<Record<string, string | undefined>>;
   readonly before: SiteState;
 }
@@ -108,16 +124,17 @@ export const webRoutes = (fragmentsUrl: () => string | undefined) =>
         Effect.flatMap((request) => Effect.orDie(HttpServerRequest.toWeb(request))),
       );
 
-      const view = Effect.fnUntraced(function* (outcome: Omit<View, "address" | "service">) {
-        const address = new URL((yield* webRequest).url).origin;
-        return signedIn({ ...outcome, address, service: fragmentsUrl() ?? address });
+      const view = Effect.fnUntraced(function* (outcome: Omit<View, "apiUrl" | "fragmentsUrl">) {
+        const apiUrl = new URL((yield* webRequest).url).origin;
+        return signedIn({ ...outcome, apiUrl, fragmentsUrl: fragmentsUrl() ?? apiUrl });
       });
 
       /** A form post. Refused unless it comes from this page. */
-      const post = <E>(
+      const post = <Form, E>(
         path: `/web/${string}`,
+        schema: Schema.Decoder<Form>,
         handle: (
-          field: (name: string) => string,
+          form: Form,
           request: HttpServerRequest.HttpServerRequest,
         ) => Effect.Effect<Reply, E, Services>,
       ) =>
@@ -130,20 +147,27 @@ export const webRoutes = (fragmentsUrl: () => string | undefined) =>
               });
             }
             const data = yield* Effect.promise(() => web.formData().catch(() => new FormData()));
-            const field = (name: string) => {
-              const value = data.get(name);
-              return typeof value === "string" ? value : "";
-            };
-            return respond(request, yield* handle(field, request));
+            const fields = Object.fromEntries([...data].filter(([, value]) => typeof value === "string"));
+            const form = Schema.decodeUnknownOption(schema)(fields);
+            if (Option.isNone(form)) {
+              return HttpServerResponse.text("That form was not filled in as Badgebase's page does it.", {
+                status: 400,
+              });
+            }
+            return respond(request, yield* handle(form.value, request));
           }).pipe(Effect.provide(services)),
         );
 
       /** A change to the Site this browser is signed in to. */
-      const action = <E extends { readonly _tag: string; readonly message: string }>(
+      const action = <
+        Form extends { readonly site: string; readonly snippets?: string },
+        E extends { readonly _tag: string; readonly message: string },
+      >(
         path: `/web/${string}`,
-        run: (input: Action) => Effect.Effect<Outcome, E, Services>,
+        schema: Schema.Decoder<Form>,
+        run: (input: Action<Form>) => Effect.Effect<Outcome, E, Services>,
       ) =>
-        post(path, (field, request) =>
+        post(path, schema, (form, request) =>
           Effect.gen(function* () {
             const who = session(request);
             const signOut = (error: string): Reply => ({
@@ -156,21 +180,21 @@ export const webRoutes = (fragmentsUrl: () => string | undefined) =>
             }
             const params = yield* HttpRouter.params;
             const outcome = yield* Effect.gen(function* () {
-              const before = yield* read(who.id, who.writeKey);
-              if (field("site") !== who.id) {
+              const before = yield* read(who);
+              if (form.site !== who.id) {
                 const error =
                   "You opened a different Site in another tab. This is that Site; nothing was changed.";
                 return { site: before, focus: "alert", error };
               }
-              return yield* run({ ...who, field, params, before }).pipe(
+              return yield* run({ key: who, form, params, before }).pipe(
                 Effect.catch((error) =>
                   // Read again: whatever went wrong, show the Site as it is now.
-                  read(who.id, who.writeKey).pipe(
+                  read(who).pipe(
                     Effect.map((site) => ({
                       site,
                       focus: "alert",
                       error: error._tag === "NotFound" ? "That Badge is no longer there." : plainWords(error),
-                      paste: field("snippets"),
+                      paste: form.snippets,
                     })),
                   ),
                 ),
@@ -195,7 +219,7 @@ export const webRoutes = (fragmentsUrl: () => string | undefined) =>
           if (!who) {
             return respond(request, { main: signedOut({}) });
           }
-          return yield* read(who.id, who.writeKey).pipe(
+          return yield* read(who).pipe(
             Effect.flatMap((site) => view({ site })),
             Effect.map((main) => respond(request, { main })),
             Effect.catch((error) =>
@@ -211,11 +235,11 @@ export const webRoutes = (fragmentsUrl: () => string | undefined) =>
         Effect.gen(function* () {
           const who = session(request);
           const asked = new URL((yield* webRequest).url).searchParams.get("preset");
-          const shown = Preset.literals.find((preset) => preset === asked);
+          const shown = Option.getOrUndefined(decodePreset(asked));
           if (!who || !shown) {
             return HttpServerResponse.empty({ status: 404 });
           }
-          return yield* read(who.id, who.writeKey).pipe(
+          return yield* read(who).pipe(
             Effect.map((site) =>
               HttpServerResponse.text(preview(site, shown).text, {
                 contentType: "text/html; charset=utf-8",
@@ -229,16 +253,16 @@ export const webRoutes = (fragmentsUrl: () => string | undefined) =>
         }).pipe(Effect.provide(services)),
       );
 
-      yield* post("/web/create", (_, request) =>
+      yield* post("/web/create", NoFields, (_, request) =>
         create(request.headers).pipe(
-          Effect.flatMap(({ id, writeKey }) =>
-            read(id, writeKey).pipe(
+          Effect.flatMap((key) =>
+            read(key).pipe(
               Effect.flatMap((site) => view({ site })),
               Effect.map((main) => ({
                 main,
-                notice: writeKeyNotice(id, writeKey),
+                notice: writeKeyNotice(key),
                 status: "Site created.",
-                setCookie: remember(id, writeKey),
+                setCookie: remember(key),
               })),
             ),
           ),
@@ -246,20 +270,18 @@ export const webRoutes = (fragmentsUrl: () => string | undefined) =>
         ),
       );
 
-      yield* post("/web/open", (field) => {
-        const id = field("siteId").trim();
-        const writeKey = field("writeKey").trim();
-        return read(id, writeKey).pipe(
+      yield* post("/web/open", OpenForm, ({ siteId: id, writeKey }) =>
+        read({ id, writeKey }).pipe(
           Effect.flatMap((site) => view({ site, focus: "snippets" })),
           // The notice is another Site's, if there is one.
-          Effect.map((main) => ({ main, notice: html``, setCookie: remember(id, writeKey) })),
+          Effect.map((main) => ({ main, notice: html``, setCookie: remember({ id, writeKey }) })),
           Effect.catch((error) =>
             Effect.succeed({ main: signedOut({ error: plainWords(error), siteId: id }) }),
           ),
-        );
-      });
+        ),
+      );
 
-      yield* post("/web/signout", () =>
+      yield* post("/web/signout", NoFields, () =>
         Effect.succeed({
           main: signedOut({ focus: "create" }),
           notice: html``,
@@ -268,13 +290,13 @@ export const webRoutes = (fragmentsUrl: () => string | undefined) =>
         }),
       );
 
-      yield* action("/web/add", ({ id, writeKey, field }) =>
-        addSnippets(id, writeKey, field("snippets")).pipe(
+      yield* action("/web/add", AddForm, ({ key, form }) =>
+        addSnippets(key, form.snippets).pipe(
           Effect.map(({ added, unchanged, rejected, ...site }) => ({
             site,
             rejected,
             focus: rejected.length > 0 ? "rejected" : "snippets",
-            paste: added.length + unchanged.length === 0 ? field("snippets") : "",
+            paste: added.length + unchanged.length === 0 ? form.snippets : "",
             status: [
               added.length > 0 && `Added ${plural(added.length)}.`,
               unchanged.length > 0 && `${plural(unchanged.length)} already there.`,
@@ -286,17 +308,17 @@ export const webRoutes = (fragmentsUrl: () => string | undefined) =>
         ),
       );
 
-      yield* action("/web/badges/:badgeId/move", ({ id, writeKey, field, params, before }) => {
+      yield* action("/web/badges/:badgeId/move", MoveForm, ({ key, form, params, before }) => {
         const ids = before.badges.map((badge) => badge.id);
         const from = ids.indexOf(params["badgeId"] ?? "");
-        const up = field("direction") === "up";
+        const up = form.direction === "up";
         const to = from + (up ? -1 : 1);
         const badge = before.badges[from];
         if (badge && to >= 0 && to < ids.length) {
           ids[from] = ids[to] as string;
           ids[to] = badge.id;
         }
-        return setOrder(id, writeKey, ids).pipe(
+        return setOrder(key, ids).pipe(
           Effect.map((site) => {
             const at = site.badges.findIndex((other) => other.id === badge?.id);
             if (!badge || at < 0) {
@@ -314,10 +336,10 @@ export const webRoutes = (fragmentsUrl: () => string | undefined) =>
         );
       });
 
-      yield* action("/web/badges/:badgeId/remove", ({ id, writeKey, params, before }) => {
+      yield* action("/web/badges/:badgeId/remove", PlainForm, ({ key, params, before }) => {
         const at = before.badges.findIndex((badge) => badge.id === params["badgeId"]);
         const badge = before.badges[at];
-        return removeBadge(id, writeKey, params["badgeId"] ?? "").pipe(
+        return removeBadge(key, params["badgeId"] ?? "").pipe(
           Effect.map((site) => {
             const neighbour = site.badges[Math.min(at, site.badges.length - 1)];
             return {
@@ -329,19 +351,18 @@ export const webRoutes = (fragmentsUrl: () => string | undefined) =>
         );
       });
 
-      yield* action("/web/preset", ({ id, writeKey, field }) => {
-        const chosen = Preset.literals.find((preset) => preset === field("preset"));
-        return (chosen ? choosePreset(id, writeKey, chosen) : read(id, writeKey)).pipe(
+      yield* action("/web/preset", PresetForm, ({ key, form }) =>
+        (form.preset ? choosePreset(key, form.preset) : read(key)).pipe(
           Effect.map((site) => ({
             site,
             focus: `preset-${site.preset}`,
             status: `Your website now uses ${presets[site.preset].name}.`,
           })),
-        );
-      });
+        ),
+      );
 
-      yield* action("/web/undo", ({ id, writeKey }) =>
-        undo(id, writeKey).pipe(
+      yield* action("/web/undo", PlainForm, ({ key }) =>
+        undo(key).pipe(
           Effect.map((site) => ({
             site,
             focus: site.canUndo ? "undo" : "redo",
@@ -350,8 +371,8 @@ export const webRoutes = (fragmentsUrl: () => string | undefined) =>
         ),
       );
 
-      yield* action("/web/redo", ({ id, writeKey }) =>
-        redo(id, writeKey).pipe(
+      yield* action("/web/redo", PlainForm, ({ key }) =>
+        redo(key).pipe(
           Effect.map((site) => ({
             site,
             focus: site.canRedo ? "redo" : "undo",
@@ -360,8 +381,8 @@ export const webRoutes = (fragmentsUrl: () => string | undefined) =>
         ),
       );
 
-      yield* action("/web/publish", ({ id, writeKey }) =>
-        publishAgain(id, writeKey).pipe(
+      yield* action("/web/publish", PlainForm, ({ key }) =>
+        publishAgain(key).pipe(
           Effect.map((site) => ({
             site,
             focus: site.published ? "snippets" : "publish",

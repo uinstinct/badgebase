@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { createService } from "./service.ts";
+import { createService, snippet } from "./service.ts";
 
 // One Site here takes over 100 writes, so this service is configured with a higher write limit.
 const { server, start, createSite, send } = createService({}, "test/wrangler.history.jsonc");
@@ -12,9 +12,6 @@ interface State {
   readonly canUndo: boolean;
   readonly canRedo: boolean;
 }
-
-const snippet = (name: string) =>
-  `<a href="https://${name}.example/"><img src="https://${name}.example/badge.svg" alt="${name}"></a>`;
 
 const names = (state: State) => state.badges.map((badge) => badge.image.alt);
 

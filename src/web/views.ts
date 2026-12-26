@@ -1,5 +1,6 @@
 import type { Badge, Preset, Rejection } from "../badges/badge.ts";
 import { renderFragment } from "../badges/render.ts";
+import type { SiteKey } from "../sites/authorize.ts";
 import type { SiteState } from "../sites/state.ts";
 import { Html, html } from "./html.ts";
 import { setup } from "./setup.ts";
@@ -63,13 +64,13 @@ ${alert(error)}
 <p class="hint agents">Using an agent? Point it at <a href="/llms.txt">/llms.txt</a> and it can do all of this itself.</p>`;
 
 /** The one time the Write Key is shown. */
-export const writeKeyNotice = (siteId: string, writeKey: string) => html`
+export const writeKeyNotice = ({ id, writeKey }: SiteKey) => html`
 <section class="card key" aria-labelledby="key-title">
   <h2 id="key-title">Save your Write Key now</h2>
   <p><strong>It is shown only this once and can't be recovered.</strong> Anyone who has it can change your Badges.
     This browser remembers it until you sign out; you need it anywhere else, and for your agent.</p>
   <label for="site-id">Site ID (public)</label>
-  <div class="row"><input id="site-id" readonly value="${siteId}">
+  <div class="row"><input id="site-id" readonly value="${id}">
     <button type="button" data-copy="site-id">Copy</button></div>
   <label for="write-key">Write Key (secret)</label>
   <div class="row"><input id="write-key" readonly value="${writeKey}" autofocus>
@@ -77,13 +78,11 @@ export const writeKeyNotice = (siteId: string, writeKey: string) => html`
   <button type="button" data-dismiss>I've saved it</button>
 </section>`;
 
-const nameOf = ({ link, image }: Badge) =>
+export const describeBadge = ({ link, image }: Badge) =>
   image["alt"]?.trim() || link["title"]?.trim() || new URL(link["href"] ?? "").hostname;
 
-export const describeBadge = nameOf;
-
 const badgeRow = (siteId: string, badge: Badge, index: number, count: number, focus: string) => {
-  const name = nameOf(badge);
+  const name = describeBadge(badge);
   const move = (direction: "up" | "down", disabled: boolean) => {
     const id = `${direction}-${badge.id}`;
     return form(
@@ -143,18 +142,12 @@ const presetCard = (site: SiteState, focus: string) => html`
   )}
 </section>`;
 
-export interface Added {
-  readonly added: ReadonlyArray<Badge>;
-  readonly unchanged: ReadonlyArray<Badge>;
-  readonly rejected: ReadonlyArray<Rejection>;
-}
-
 export interface View {
   readonly site: SiteState;
   /** The service's own address. */
-  readonly address: string;
+  readonly apiUrl: string;
   /** Where Includes read Fragments from. */
-  readonly service: string;
+  readonly fragmentsUrl: string;
   /** The id of the element to focus. */
   readonly focus?: string;
   readonly error?: string | undefined;
@@ -163,7 +156,15 @@ export interface View {
   readonly paste?: string | undefined;
 }
 
-export const signedIn = ({ site, address, service, focus = "", error, rejected = [], paste = "" }: View) => {
+export const signedIn = ({
+  site,
+  apiUrl,
+  fragmentsUrl,
+  focus = "",
+  error,
+  rejected = [],
+  paste = "",
+}: View) => {
   const step = (name: "undo" | "redo", label: string, possible: boolean) =>
     form(
       `/web/${name}`,
@@ -220,7 +221,7 @@ ${
 </section>
 
 ${presetCard(site, focus)}
-${setup(address, service, site.id)}`;
+${setup(apiUrl, fragmentsUrl, site.id)}`;
 };
 
 export const page = (main: Html, notice: Html | undefined, status: string) => html`<!doctype html>
