@@ -1,0 +1,78 @@
+import { env } from "cloudflare:workers";
+import { Effect, Layer, Schema } from "effect";
+import { Badge, Preset } from "../../badges/badge.ts";
+import { SiteStore } from "../site-store.ts";
+
+const Badges = Schema.fromJsonString(Schema.Array(Badge));
+const encodeBadges = Schema.encodeSync(Badges);
+const decodeBadges = Schema.decodeUnknownSync(Badges);
+const decodePreset = Schema.decodeUnknownSync(Preset);
+
+interface Row {
+  readonly key_hash: string;
+  readonly revision: number;
+  readonly published: number;
+  readonly badges: string;
+  readonly preset: string;
+  readonly can_undo: number;
+  readonly can_redo: number;
+}
+
+const neighbour = (step: string) =>
+  `EXISTS (SELECT 1 FROM versions WHERE site_id = s.id AND position = s.position ${step})`;
+
+const findSite = `SELECT s.key_hash, s.revision, s.published, v.badges, v.preset,
+  ${neighbour("- 1")} AS can_undo, ${neighbour("+ 1")} AS can_redo
+  FROM sites s JOIN versions v ON v.site_id = s.id AND v.position = s.position WHERE s.id = ?1`;
+
+export const D1SiteStore = Layer.succeed(SiteStore, {
+  create: (id, keyHash, { badges, preset }, fragment) =>
+    Effect.promise(async () => {
+      await env.DB.batch([
+        env.DB.prepare(
+          "INSERT INTO sites (id, key_hash, revision, position, fragment) VALUES (?1, ?2, 0, 0, ?3)",
+        ).bind(id, keyHash, fragment),
+        env.DB.prepare("INSERT INTO versions VALUES (?1, 0, ?2, ?3)").bind(id, encodeBadges(badges), preset),
+      ]);
+    }),
+
+  find: (id) =>
+    Effect.promise(async () => {
+      const row = await env.DB.prepare(findSite).bind(id).first<Row>();
+      return row
+        ? {
+            id,
+            keyHash: row.key_hash,
+            revision: row.revision,
+            badges: decodeBadges(row.badges),
+            preset: decodePreset(row.preset),
+            canUndo: row.can_undo === 1,
+            canRedo: row.can_redo === 1,
+            published: row.published === 1,
+          }
+        : undefined;
+    }),
+
+  // D1 runs a batch as one transaction. Both statements are guarded by the revision the caller read,
+  // and the one that changes it goes last.
+  save: (id, revision, { badges, preset }, fragment) =>
+    Effect.promise(async () => {
+      const [, update] = await env.DB.batch([
+        env.DB.prepare(
+          "INSERT OR REPLACE INTO versions SELECT id, position + 1, ?3, ?4 FROM sites WHERE id = ?1 AND revision = ?2",
+        ).bind(id, revision, encodeBadges(badges), preset),
+        env.DB.prepare(
+          "UPDATE sites SET position = position + 1, revision = revision + 1, fragment = ?3 WHERE id = ?1 AND revision = ?2",
+        ).bind(id, revision, fragment),
+      ]);
+      return update?.meta.changes === 1;
+    }),
+
+  fragment: (id) =>
+    Effect.promise(async () => {
+      const fragment = await env.DB.prepare("SELECT fragment FROM sites WHERE id = ?1")
+        .bind(id)
+        .first<string>("fragment");
+      return fragment ?? undefined;
+    }),
+});
