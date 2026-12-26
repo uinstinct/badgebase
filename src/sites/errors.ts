@@ -24,4 +24,10 @@ export class PasteTooLarge extends Schema.TaggedError<PasteTooLarge>()(
   { httpApiStatus: 413 },
 ) {}
 
+export class NoHistory extends Schema.TaggedError<NoHistory>()(
+  "NoHistory",
+  { message: Schema.String },
+  { httpApiStatus: 409 },
+) {}
+
 export const noSuchSite = new NotFound({ message: "No such Site. Check the site ID." });
