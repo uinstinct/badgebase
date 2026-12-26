@@ -55,3 +55,17 @@ describe("publishing again", () => {
     expect((await send("wrong", "POST", `/sites/${id}/publish`)).status).toBe(401);
   });
 });
+
+describe("HEAD", () => {
+  it("is answered as GET is, without the body", async () => {
+    const { id } = await createSite();
+    for (const path of ["/", "/llms.txt", `/f/${id}`]) {
+      const head = await server.fetch(path, { method: "HEAD" });
+      const get = await server.fetch(path);
+      expect([path, head.status]).toEqual([path, 200]);
+      expect(head.headers.get("content-type")).toBe(get.headers.get("content-type"));
+      expect(head.headers.get("cache-control")).toBe(get.headers.get("cache-control"));
+      expect(await head.text()).toBe("");
+    }
+  });
+});
