@@ -115,3 +115,11 @@ describe("undo with a domain", () => {
     expect(await (await stored(site.id))?.text()).toBe(await workerFragment(site.id));
   });
 });
+
+describe("the guide with a domain", () => {
+  it("points the Includes at the domain, so that reads use no Worker", async () => {
+    const guide = await (await server.fetch("/llms.txt")).text();
+    expect(guide).toContain('data-service="https://badges.example.com"');
+    expect(guide).toContain('"SERVICE_URL": "https://badges.example.com"');
+  });
+});
