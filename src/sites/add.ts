@@ -1,17 +1,38 @@
 import { Effect } from "effect";
-import { Badge } from "../badges/badge.ts";
+import { Badge, type NewBadge } from "../badges/badge.ts";
 import { parseSnippets } from "../badges/parse.ts";
 import { change } from "./change.ts";
+import { PasteTooLarge } from "./errors.ts";
+
+const pasteLimit = 1_048_576;
+
+const addresses = ({ link, image }: NewBadge) => JSON.stringify([link["href"], image["src"]]);
 
 export const addSnippets = (id: string, writeKey: string, paste: string) =>
-  Effect.suspend(() => {
+  Effect.gen(function* () {
+    if (new TextEncoder().encode(paste).byteLength > pasteLimit) {
+      return yield* new PasteTooLarge({
+        message: "One paste is limited to 1 MB. Send the Snippets in smaller parts.",
+      });
+    }
     const parsed = parseSnippets(paste);
-    return change(id, writeKey, (site) => {
-      const added = parsed.badges.map((badge) => new Badge({ id: crypto.randomUUID(), ...badge }));
+    return yield* change(id, writeKey, (site) => {
+      const known = new Map(site.badges.map((badge) => [addresses(badge), badge]));
+      const added: Array<Badge> = [];
       const unchanged: Array<Badge> = [];
-      return {
-        next: { badges: [...site.badges, ...added], preset: site.preset },
-        result: { added, unchanged, rejected: parsed.rejected },
-      };
+      for (const pasted of parsed.badges) {
+        const existing = known.get(addresses(pasted));
+        if (existing) {
+          unchanged.push(existing);
+        } else {
+          const badge = new Badge({ id: crypto.randomUUID(), ...pasted });
+          known.set(addresses(badge), badge);
+          added.push(badge);
+        }
+      }
+      const result = { added, unchanged, rejected: parsed.rejected };
+      return added.length === 0
+        ? { result }
+        : { next: { badges: [...site.badges, ...added], preset: site.preset }, result };
     }).pipe(Effect.map(({ state, result }) => ({ ...state, ...result })));
   });

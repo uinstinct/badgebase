@@ -1,0 +1,20 @@
+// wrangler.jsonc as an operator with a domain would have it, see docs/domain-mode.md.
+{
+  "name": "badgebase",
+  "main": "../src/worker.ts",
+  "compatibility_date": "2026-12-17",
+  "cache": { "enabled": true },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "badgebase",
+      "database_id": "00000000-0000-0000-0000-000000000000",
+      "migrations_dir": "../migrations"
+    }
+  ],
+  "r2_buckets": [{ "binding": "FRAGMENTS", "bucket_name": "badgebase-fragments" }],
+  "ratelimits": [
+    { "name": "CREATE_LIMIT", "namespace_id": "1001", "simple": { "limit": 10, "period": 60 } },
+    { "name": "WRITE_LIMIT", "namespace_id": "1002", "simple": { "limit": 60, "period": 60 } }
+  ]
+}
