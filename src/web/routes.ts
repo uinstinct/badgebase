@@ -108,9 +108,9 @@ export const webRoutes = (fragmentsUrl: () => string | undefined) =>
         Effect.flatMap((request) => Effect.orDie(HttpServerRequest.toWeb(request))),
       );
 
-      const view = Effect.fnUntraced(function* (outcome: Omit<View, "service">) {
-        const service = fragmentsUrl() ?? new URL((yield* webRequest).url).origin;
-        return signedIn({ ...outcome, service });
+      const view = Effect.fnUntraced(function* (outcome: Omit<View, "address" | "service">) {
+        const address = new URL((yield* webRequest).url).origin;
+        return signedIn({ ...outcome, address, service: fragmentsUrl() ?? address });
       });
 
       /** A form post. Refused unless it comes from this page. */

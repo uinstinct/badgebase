@@ -1,5 +1,3 @@
-const files = "https://raw.githubusercontent.com/uinstinct/badgebase/main/includes";
-
 /** The plain-text guide: everything an agent needs, in one request. */
 export const guide = (api: string, fragments: string) => `# Badgebase
 
@@ -39,7 +37,7 @@ Then use one Include. The first two put Badges in the raw HTML, where Launch Pla
 
 ### Edge Include: a static website on Cloudflare
 
-Copy ${files}/badgebase.js next to the Wrangler config, outside the assets folder, and run it as the Worker
+Download ${api}/badgebase.js and save it next to the Wrangler config, outside the assets folder, and run it as the Worker
 in front of the static files.
 In wrangler.jsonc:
 
@@ -56,7 +54,7 @@ of your own Worker requests, and pages answer 429 once the free daily limit is u
 
 ### Server Include: a server-rendered website on any host
 
-Copy ${files}/badgebase.js into the server, and render its result inside the Placeholder:
+Download ${api}/badgebase.js into the server, and render its result inside the Placeholder:
 
     import { fragment } from "./badgebase.js";
     const badges = (await fragment("${fragments}", "SITE_ID")) ?? "your fallback";
@@ -64,9 +62,9 @@ Copy ${files}/badgebase.js into the server, and render its result inside the Pla
 ### Script Include: a static website with no edge or server
 
 WARNING: some Launch Platforms' checkers do not run JavaScript and will not see these Badges. Use it only
-if neither Include above fits. Copy ${files}/script.js to the website as /badgebase.js, and add:
+if neither Include above fits. There is no file to copy. Add:
 
-    <script src="/badgebase.js" data-service="${fragments}" defer></script>
+    <script src="${api}/script.js"${fragments === api ? "" : ` data-service="${fragments}"`} defer></script>
 
 A website with a strict content security policy may need to allow inline CSS, or use the Preset "plain".
 

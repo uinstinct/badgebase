@@ -130,7 +130,9 @@ describe("the web page with a domain", () => {
     const added = await post("/web/add", { snippets: snippet("one") });
     expect(added).toContain("Saved, but not live yet.");
     expect(added).toContain("Publish again");
-    expect(added).toContain(`data-service=&quot;https://badges.example.com&quot;`);
+    expect(added).toContain(
+      `src=&quot;${origin}/script.js&quot; data-service=&quot;https://badges.example.com&quot;`,
+    );
 
     network.resetHandlers();
     const published = await post("/web/publish");
@@ -142,7 +144,7 @@ describe("the web page with a domain", () => {
 describe("the guide with a domain", () => {
   it("points the Includes at the domain, so that reads use no Worker", async () => {
     const guide = await (await server.fetch("/llms.txt")).text();
-    expect(guide).toContain('data-service="https://badges.example.com"');
+    expect(guide).toMatch(/script\.js" data-service="https:\/\/badges\.example\.com" defer/);
     expect(guide).toContain('"SERVICE_URL": "https://badges.example.com"');
   });
 });

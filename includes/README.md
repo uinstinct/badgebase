@@ -8,7 +8,7 @@ Whatever you put inside the Placeholder stays until a Fragment arrives, so it ca
 ## Edge Include (static website on Cloudflare)
 
 1. Add `<div data-badgebase="<site ID>"></div>` to your homepage.
-2. Copy [badgebase.js](badgebase.js) next to your Wrangler config, outside the assets folder.
+2. Download [badgebase.js](badgebase.js) from your service (`/badgebase.js`) and save it next to your Wrangler config, outside the assets folder.
 3. Add to the config, with your own assets folder:
 
 ```jsonc
@@ -31,6 +31,8 @@ kept in memory.
 
 ## Server Include (server-rendered website, any host)
 
+Download `/badgebase.js` from your service into your project.
+
 ```js
 import { fragment } from "./badgebase.js";
 
@@ -44,9 +46,13 @@ The last known Fragment is kept in memory, so a restart during an outage shows t
 
 Some Launch Platforms may not see Badges added this way, because they are not in your raw HTML.
 
-Copy [script.js](script.js) to your website as `badgebase.js`:
+There is no file to copy: the service serves [script.js](script.js).
 
 ```html
 <div data-badgebase="<site ID>"></div>
-<script src="/badgebase.js" data-service="https://badgebase.<you>.workers.dev" defer></script>
+<script src="https://badgebase.<you>.workers.dev/script.js" defer></script>
 ```
+
+The script reads Fragments from the address it came from. With [a domain](../docs/domain-mode.md), add
+`data-service="https://<your domain>"`. A strict content security policy must allow the service's address in
+`script-src` and `connect-src`.

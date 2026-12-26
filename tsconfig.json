@@ -15,6 +15,6 @@
     "checkJs": true,
     "skipLibCheck": true
   },
-  "include": ["worker-configuration.d.ts", "src", "includes", "test-site", "test"],
+  "include": ["worker-configuration.d.ts", "src", "includes", "test-site", "test", "live"],
   "exclude": ["includes/script.js", "test-site/public"]
 }

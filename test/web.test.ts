@@ -87,6 +87,25 @@ describe("the page", () => {
   });
 });
 
+describe("the Include files", () => {
+  it.each([
+    ["/badgebase.js", "export const fragment"],
+    ["/script.js", "document.currentScript"],
+  ])("are served by the service itself: %s", async (path, part) => {
+    const response = await fetch(`${origin}${path}`);
+    expect(response.status).toBe(200);
+    expect(response.headers.get("content-type")).toContain("javascript");
+    expect(await response.text()).toContain(part);
+  });
+
+  it("are what the guide tells agents to use", async () => {
+    const guide = await (await fetch(`${origin}/llms.txt`)).text();
+    expect(guide).toContain(`${origin}/badgebase.js`);
+    expect(guide).toContain(`<script src="${origin}/script.js" defer></script>`);
+    expect(guide).not.toContain("github");
+  });
+});
+
 describe("creating a Site", () => {
   it("shows the Write Key once, with a warning, and keeps it in a cookie", async () => {
     const page = browser();
@@ -106,7 +125,10 @@ describe("creating a Site", () => {
     const { html } = await page.get("/");
     expect(html).toContain(`&lt;div data-badgebase=&quot;${id}&quot;&gt;&lt;/div&gt;`);
     expect(html).toContain(`fragment(&quot;${origin}&quot;, &quot;${id}&quot;)`);
-    expect(html).toContain(`data-service=&quot;${origin}&quot;`);
+    expect(html).toContain(`&lt;script src=&quot;${origin}/script.js&quot; defer&gt;&lt;/script&gt;`);
+    expect(html).not.toContain("data-service");
+    expect(html).toContain('href="/badgebase.js" download');
+    expect(html).not.toContain("github");
     expect(html).toContain("run_worker_first");
     expect(html).toContain("429");
     expect(html).toContain("may not see");
