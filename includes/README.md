@@ -9,15 +9,25 @@ Whatever you put inside the Placeholder stays until a Fragment arrives, so it ca
 
 1. Add `<div data-badgebase="<site ID>"></div>` to your homepage.
 2. Download [badgebase.js](badgebase.js) from your service (`/badgebase.js`) and save it next to your Wrangler config, outside the assets folder.
-3. Add to the config, with your own assets folder:
+3. Set up `wrangler.jsonc` like this, with your own name and assets folder:
 
 ```jsonc
-"main": "badgebase.js",
-"compatibility_flags": ["global_fetch_strictly_public"],
-"assets": { "directory": "./public", "binding": "ASSETS", "run_worker_first": ["/"] },
-"durable_objects": { "bindings": [{ "name": "LAST_KNOWN", "class_name": "LastKnownFragment" }] },
-"migrations": [{ "tag": "badgebase-1", "new_sqlite_classes": ["LastKnownFragment"] }],
-"vars": { "SERVICE_URL": "https://badgebase.<you>.workers.dev" }
+{
+  "name": "my-website",
+  "main": "badgebase.js",
+  "compatibility_date": "2026-12-17",
+  "compatibility_flags": ["global_fetch_strictly_public"],
+  "assets": {
+    "directory": "./public",
+    "binding": "ASSETS",
+    "run_worker_first": ["/"]
+  },
+  "vars": { "SERVICE_URL": "https://badgebase.<you>.workers.dev" },
+  "durable_objects": {
+    "bindings": [{ "name": "LAST_KNOWN", "class_name": "LastKnownFragment" }]
+  },
+  "migrations": [{ "tag": "badgebase-1", "new_sqlite_classes": ["LastKnownFragment"] }]
+}
 ```
 
 `badgebase.js` must export the class too; its default export is the Worker. If your website already has a Worker,
@@ -36,8 +46,9 @@ Download `/badgebase.js` from your service into your project.
 ```js
 import { fragment } from "./badgebase.js";
 
-const badges = (await fragment("https://badgebase.<you>.workers.dev", siteId)) ?? fallback;
-// Write into your page, unescaped: <div data-badgebase="${siteId}">${badges}</div>
+const badges = (await fragment("https://badgebase.<you>.workers.dev", "<site ID>")) ?? "your fallback Badges";
+// In your homepage template, unescaped:
+const placeholder = `<div data-badgebase="<site ID>">${badges}</div>`;
 ```
 
 The last known Fragment is kept in memory, so a restart during an outage shows the fallback.

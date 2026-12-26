@@ -1,5 +1,9 @@
 import { createTestHarness } from "wrangler";
 
+/** The smallest Snippet: a link and an image, both at `name`.example. */
+export const snippet = (name: string) =>
+  `<a href="https://${name}.example/"><img src="https://${name}.example/badge.svg" alt="${name}"></a>`;
+
 const root = new URL("..", import.meta.url).pathname;
 
 /** The real service in Cloudflare's local runtime. Call `start` in `beforeAll` and `server.close` after. */

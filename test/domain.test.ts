@@ -2,7 +2,7 @@ import { setTimeout } from "node:timers/promises";
 import { HttpResponse, http } from "msw";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import { domainVars, purgeFailure as failure, interceptPurges, purgeApi } from "./cdn.ts";
-import { createService } from "./service.ts";
+import { createService, snippet } from "./service.ts";
 
 const { server, start, createSite, send } = createService(domainVars, "test/wrangler.domain.jsonc");
 const { network, purged } = interceptPurges();
@@ -18,9 +18,6 @@ afterAll(async () => {
   await server.close();
   network.close();
 });
-
-const snippet = (name: string) =>
-  `<a href="https://${name}.example/"><img src="https://${name}.example/badge.svg" alt="${name}"></a>`;
 
 const add = async (site: { id: string; writeKey: string }, name: string) => {
   const response = await send(site.writeKey, "POST", `/sites/${site.id}/badges`, { snippets: snippet(name) });

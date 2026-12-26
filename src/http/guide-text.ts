@@ -1,3 +1,7 @@
+import { edgeConfig, serverCode } from "../includes-setup.ts";
+
+const indented = (code: string) => code.replace(/^(?=.)/gm, "    ");
+
 /** The plain-text guide: everything an agent needs, in one request. */
 export const guide = (api: string, fragments: string) => `# Badgebase
 
@@ -41,13 +45,7 @@ Download ${api}/badgebase.js and save it next to the Wrangler config, outside th
 in front of the static files.
 In wrangler.jsonc:
 
-    "main": "badgebase.js",
-    "compatibility_date": "2026-12-17",
-    "compatibility_flags": ["global_fetch_strictly_public"],
-    "assets": { "directory": "./public", "binding": "ASSETS", "run_worker_first": ["/"] },
-    "durable_objects": { "bindings": [{ "name": "LAST_KNOWN", "class_name": "LastKnownFragment" }] },
-    "migrations": [{ "tag": "badgebase-1", "new_sqlite_classes": ["LastKnownFragment"] }],
-    "vars": { "SERVICE_URL": "${fragments}" }
+${indented(edgeConfig(fragments))}
 
 It covers only the homepage ("run_worker_first": ["/"]) on purpose: each view of a covered page spends one
 of your own Worker requests, and pages answer 429 once the free daily limit is used up.
@@ -56,8 +54,7 @@ of your own Worker requests, and pages answer 429 once the free daily limit is u
 
 Download ${api}/badgebase.js into the server, and render its result inside the Placeholder:
 
-    import { fragment } from "./badgebase.js";
-    const badges = (await fragment("${fragments}", "SITE_ID")) ?? "your fallback";
+${indented(serverCode(fragments, "SITE_ID"))}
 
 ### Script Include: a static website with no edge or server
 

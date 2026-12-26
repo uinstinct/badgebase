@@ -1,13 +1,10 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { createService } from "./service.ts";
+import { createService, snippet } from "./service.ts";
 
 const { server, start, createSite, send } = createService();
 
 beforeAll(start);
 afterAll(() => server.close());
-
-const snippet = (name: string) =>
-  `<a href="https://${name}.example/"><img src="https://${name}.example/badge.svg" alt="${name}"></a>`;
 
 const setPreset = (writeKey: string, id: string, preset: string) =>
   send(writeKey, "PUT", `/sites/${id}/preset`, { preset });
