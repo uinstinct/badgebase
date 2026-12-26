@@ -22,9 +22,11 @@ const network = setupServer(
   }),
 );
 
+let origin = "";
+
 beforeAll(async () => {
   network.listen({ onUnhandledFrame: "error" });
-  await start();
+  origin = (await start()).origin;
 });
 afterEach(() => network.resetHandlers());
 afterAll(async () => {
@@ -113,5 +115,26 @@ describe("undo with a domain", () => {
     const response = await send(site.writeKey, "POST", `/sites/${site.id}/undo`);
     expect(await response.json()).toMatchObject({ published: true, badges: [expect.anything()] });
     expect(await (await stored(site.id))?.text()).toBe(await workerFragment(site.id));
+  });
+});
+
+describe("the web page with a domain", () => {
+  it("says a change is saved but not live, and publishes it again", async () => {
+    const site = await createSite();
+    const headers = { origin, "hx-request": "true", cookie: `__Host-badgebase=${site.id}.${site.writeKey}` };
+    const post = async (path: string, fields: Record<string, string> = {}) => {
+      const body = new URLSearchParams({ site: site.id, ...fields });
+      return (await fetch(`${origin}${path}`, { method: "POST", headers, body })).text();
+    };
+    network.use(http.post(purgeApi, failure));
+    const added = await post("/web/add", { snippets: snippet("one") });
+    expect(added).toContain("Saved, but not live yet.");
+    expect(added).toContain("Publish again");
+    expect(added).toContain(`data-service=&quot;https://badges.example.com&quot;`);
+
+    network.resetHandlers();
+    const published = await post("/web/publish");
+    expect(published).toContain("Published.");
+    expect(published).not.toContain("Saved, but not live yet.");
   });
 });
