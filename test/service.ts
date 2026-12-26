@@ -3,8 +3,8 @@ import { createTestHarness } from "wrangler";
 const root = new URL("..", import.meta.url).pathname;
 
 /** The real service in Cloudflare's local runtime. Call `start` in `beforeAll` and `server.close` after. */
-export const createService = (vars: Record<string, string> = {}) => {
-  const server = createTestHarness({ root, workers: [{ configPath: "wrangler.jsonc", vars }] });
+export const createService = (vars: Record<string, string> = {}, configPath = "wrangler.jsonc") => {
+  const server = createTestHarness({ root, workers: [{ configPath, vars }] });
 
   const start = async () => {
     const { url } = await server.listen();

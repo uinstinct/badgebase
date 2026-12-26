@@ -22,4 +22,13 @@ const Routes = HttpApiBuilder.layer(Api, { openapiPath: "/openapi.json" }).pipe(
 
 const { handler } = HttpRouter.toWebHandler(Routes);
 
-export default { fetch: (request) => handler(request) } satisfies ExportedHandler<Env>;
+export default {
+  async fetch(request) {
+    const response = await handler(request);
+    // Workers Cache sits in front of everything and keeps a response with no Cache-Control for hours.
+    if (!response.headers.has("cache-control")) {
+      response.headers.set("cache-control", "no-store");
+    }
+    return response;
+  },
+} satisfies ExportedHandler<Env>;
