@@ -1,7 +1,7 @@
 # Badgebase
 
 Show Launch Platform badges on your website, and change them without rebuilding it. You add a **Placeholder**
-once; after that you, or your agent, paste each platform's **Snippet** into Badgebase and the **Badge** is live
+once; after that you, or your agent, paste each Launch Platform's **Snippet** into Badgebase and the **Badge** is live
 in about 30 seconds. The words used here are defined in [GLOSSARY.md](GLOSSARY.md), and the decisions behind
 the design are in [docs/adr](docs/adr).
 
@@ -97,5 +97,6 @@ Repository secrets:
 
 Permissions of `CLOUDFLARE_API_TOKEN` (not yet tried; add what a failing step asks for):
 
-- Account: Workers Scripts Edit, D1 Edit, Workers R2 Storage Edit, Account Analytics Read
+- Account: Workers Scripts Edit, D1 Edit, Workers R2 Storage Edit, Account Analytics Read, Account Rulesets Edit,
+  Account Filter Lists Edit
 - Zone (the test domain's only): Cache Rules Edit, Transform Rules Edit

@@ -77,11 +77,9 @@ npx wrangler deploy
 npx wrangler secret put PURGE_TOKEN
 ```
 
-A Site created before this has no file in the bucket until its next change. Before pointing its website at the domain, publish it once:
+Sites created before this are put in the bucket for you: the Cron Trigger in `wrangler.jsonc` publishes up to 8 a minute, and no Write Key is needed. Until then they report `"published": false`. Wait for a Site to report `true` before pointing its website at the domain.
 
-```sh
-curl -X POST -H "Authorization: Bearer $WRITE_KEY" https://<worker address>/sites/<site ID>/publish
-```
+The same trigger retries any Site whose publishing failed. It counts towards your account's [Cron Trigger limit](https://developers.cloudflare.com/workers/platform/limits/).
 
 ## 3. Check it
 

@@ -1,6 +1,6 @@
 import { cache, env } from "cloudflare:workers";
 import { Effect, Layer, Schedule } from "effect";
-import { cacheTag, FragmentPublisher } from "../fragment-publisher.ts";
+import { FragmentPublisher } from "../fragment-publisher.ts";
 
 // Domain mode, switched on by configuration alone (docs/domain-mode.md). wrangler.jsonc has none of these,
 // so the generated types don't either.
@@ -14,6 +14,9 @@ declare global {
     }
   }
 }
+
+/** Labels the cached copies of one Site's Fragment, so that publishing can purge them. */
+const cacheTag = (id: string) => `site-${id}`;
 
 // The limit is 5 purges a minute after a burst of 25. Past it `success` is false and the cached copy just
 // expires on its own, so a failure here is only logged. Local workerd has no `purge` at all.
@@ -83,6 +86,7 @@ export const CloudflareFragmentPublisher = Layer.sync(FragmentPublisher, () => {
   const url = fragmentsUrl();
   return {
     target: url ?? "",
+    servingHeaders: (id) => ({ "cache-tag": cacheTag(id) }),
     publish: (id, fragment, revision) =>
       // A new Site has no cached copy yet, and purges are scarce.
       (revision === 0 ? Effect.void : purgeWorkersCache(id)).pipe(

@@ -24,22 +24,23 @@ export const addSnippets = (id: string, writeKey: string, paste: string) =>
     );
     return yield* change(id, writeKey, (site) =>
       Effect.map(parse, (parsed) => {
-      const known = new Map(site.badges.map((badge) => [addresses(badge), badge]));
-      const added: Array<Badge> = [];
-      const unchanged: Array<Badge> = [];
-      for (const pasted of parsed.badges) {
-        const existing = known.get(addresses(pasted));
-        if (existing) {
-          unchanged.push(existing);
-        } else {
-          const badge = new Badge({ id: crypto.randomUUID(), ...pasted });
-          known.set(addresses(badge), badge);
-          added.push(badge);
+        const known = new Map(site.badges.map((badge) => [addresses(badge), badge]));
+        const added: Array<Badge> = [];
+        const unchanged: Array<Badge> = [];
+        for (const pasted of parsed.badges) {
+          const existing = known.get(addresses(pasted));
+          if (existing) {
+            unchanged.push(existing);
+          } else {
+            const badge = new Badge({ id: crypto.randomUUID(), ...pasted });
+            known.set(addresses(badge), badge);
+            added.push(badge);
+          }
         }
-      }
-      const result = { added, unchanged, rejected: parsed.rejected };
-      return added.length === 0
-        ? { result }
-        : { next: { badges: [...site.badges, ...added], preset: site.preset }, result };
-      })).pipe(Effect.map(({ state, result }) => ({ ...state, ...result })));
+        const result = { added, unchanged, rejected: parsed.rejected };
+        return added.length === 0
+          ? { result }
+          : { next: { badges: [...site.badges, ...added], preset: site.preset }, result };
+      }),
+    ).pipe(Effect.map(({ state, result }) => ({ ...state, ...result })));
   });

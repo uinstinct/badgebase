@@ -83,5 +83,5 @@ export const setup = (address: string, service: string, siteId: string) => html`
   </details>
 
   <p class="hint">Anything you put inside the Placeholder stays until Badgebase is first reached, so it can hold
-    fallback Badges. If your website has a strict content security policy, allow inline CSS or choose the Plain look.</p>
+    fallback Badges. If your website has a strict content security policy, allow inline CSS or choose the Plain Preset.</p>
 </section>`;

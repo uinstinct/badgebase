@@ -20,7 +20,12 @@ describe("adding a domain to a running service", () => {
     const { id, writeKey } = await createSite();
     await server.update({
       root,
-      workers: [{ configPath: "test/wrangler.domain.jsonc", vars: { ...domainVars, FRAGMENTS_URL: `${domainVars.FRAGMENTS_URL}/` } }],
+      workers: [
+        {
+          configPath: "test/wrangler.domain.jsonc",
+          vars: { ...domainVars, FRAGMENTS_URL: `${domainVars.FRAGMENTS_URL}/` },
+        },
+      ],
     });
     await server.listen();
     const published = async () =>

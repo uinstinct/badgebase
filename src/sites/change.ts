@@ -24,7 +24,9 @@ interface Edit<A> {
  */
 const backoff = Schedule.exponential("20 millis").pipe(
   Schedule.modifyDelay(({ duration }) =>
-    Effect.map(Random.next, (random) => Duration.millis(random * Math.min(Duration.toMillis(duration), 1000))),
+    Effect.map(Random.next, (random) =>
+      Duration.millis(random * Math.min(Duration.toMillis(duration), 1000)),
+    ),
   ),
 );
 

@@ -1,7 +1,7 @@
 import { setTimeout } from "node:timers/promises";
 import { HttpResponse, http } from "msw";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
-import { domainVars, interceptPurges, purgeApi, purgeFailure as failure } from "./cdn.ts";
+import { domainVars, purgeFailure as failure, interceptPurges, purgeApi } from "./cdn.ts";
 import { createService } from "./service.ts";
 
 const { server, start, createSite, send } = createService(domainVars, "test/wrangler.domain.jsonc");
@@ -56,6 +56,18 @@ describe("with a domain", () => {
       authorization: "Bearer token",
       body: { files: [`https://badges.example.com/f/${site.id}`] },
     });
+  });
+
+  // What a writer overtaken by another finds, however late its own write arrives.
+  it("never replaces a later version's Fragment with its own", async () => {
+    const site = await createSite();
+    const env = await server.getWorker<{ FRAGMENTS: R2Bucket }>().getEnv();
+    const first = await stored(site.id);
+    await env.FRAGMENTS.put(`f/${site.id}`, "a later version", {
+      customMetadata: { ...first?.customMetadata, revision: "1000" },
+    });
+    expect(await add(site, "one")).toMatchObject({ published: true });
+    expect(await (await stored(site.id))?.text()).toBe("a later version");
   });
 
   it("retries a purge that fails", async () => {

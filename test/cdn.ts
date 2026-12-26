@@ -2,7 +2,11 @@ import { HttpResponse, http, passthrough } from "msw";
 import { setupServer } from "msw/node";
 
 /** The variables of a service with a domain. */
-export const domainVars = { FRAGMENTS_URL: "https://badges.example.com", ZONE_ID: "zone", PURGE_TOKEN: "token" };
+export const domainVars = {
+  FRAGMENTS_URL: "https://badges.example.com",
+  ZONE_ID: "zone",
+  PURGE_TOKEN: "token",
+};
 
 export const purgeApi = "https://api.cloudflare.com/client/v4/zones/zone/purge_cache";
 export const purgeFailure = () => HttpResponse.json({ success: false }, { status: 500 });
