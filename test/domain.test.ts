@@ -99,8 +99,19 @@ describe("with a domain", () => {
     await Promise.all(["a", "b", "c", "d", "e"].map((name) => add(site, name)));
     const live = await (await stored(site.id))?.text();
     expect(live).toBe(await workerFragment(site.id));
-    expect(live?.match(/badgebase-item/g)).toHaveLength(5);
+    expect(live?.match(/<li /g)).toHaveLength(5);
     const read = await send(site.writeKey, "GET", `/sites/${site.id}`);
     expect(await read.json()).toMatchObject({ published: true });
+  });
+});
+
+describe("undo with a domain", () => {
+  it("publishes the restored version", async () => {
+    const site = await createSite();
+    await add(site, "one");
+    await add(site, "two");
+    const response = await send(site.writeKey, "POST", `/sites/${site.id}/undo`);
+    expect(await response.json()).toMatchObject({ published: true, badges: [expect.anything()] });
+    expect(await (await stored(site.id))?.text()).toBe(await workerFragment(site.id));
   });
 });
