@@ -25,6 +25,12 @@ const findSite = `SELECT s.key_hash, s.revision, s.published, v.badges, v.preset
   ${neighbour("- 1")} AS can_undo, ${neighbour("+ 1")} AS can_redo
   FROM sites s JOIN versions v ON v.site_id = s.id AND v.position = s.position WHERE s.id = ?1`;
 
+// The versions a new change makes unreachable: those ahead of the current one, and those that would be
+// more than 50 changes behind the new one.
+const discardVersions = `DELETE FROM versions WHERE site_id = ?1 AND EXISTS (SELECT 1 FROM sites s
+  WHERE s.id = ?1 AND s.revision = ?2
+  AND (versions.position > s.position OR versions.position < s.position - 49))`;
+
 export const D1SiteStore = Layer.succeed(SiteStore, {
   create: (id, keyHash, { badges, preset }, fragment) =>
     Effect.promise(async () => {
@@ -53,19 +59,40 @@ export const D1SiteStore = Layer.succeed(SiteStore, {
         : undefined;
     }),
 
-  // D1 runs a batch as one transaction. Both statements are guarded by the revision the caller read,
+  // D1 runs a batch as one transaction. Every statement are guarded by the revision the caller read,
   // and the one that changes it goes last.
   save: (id, revision, { badges, preset }, fragment) =>
     Effect.promise(async () => {
-      const [, update] = await env.DB.batch([
+      const [, , update] = await env.DB.batch([
+        env.DB.prepare(discardVersions).bind(id, revision),
         env.DB.prepare(
-          "INSERT OR REPLACE INTO versions SELECT id, position + 1, ?3, ?4 FROM sites WHERE id = ?1 AND revision = ?2",
+          "INSERT INTO versions SELECT id, position + 1, ?3, ?4 FROM sites WHERE id = ?1 AND revision = ?2",
         ).bind(id, revision, encodeBadges(badges), preset),
         env.DB.prepare(
           "UPDATE sites SET position = position + 1, revision = revision + 1, fragment = ?3 WHERE id = ?1 AND revision = ?2",
         ).bind(id, revision, fragment),
       ]);
       return update?.meta.changes === 1;
+    }),
+
+  neighbour: (id, step) =>
+    Effect.promise(async () => {
+      const row = await env.DB.prepare(
+        "SELECT v.badges, v.preset FROM sites s JOIN versions v ON v.site_id = s.id AND v.position = s.position + ?2 WHERE s.id = ?1",
+      )
+        .bind(id, step)
+        .first<Pick<Row, "badges" | "preset">>();
+      return row ? { badges: decodeBadges(row.badges), preset: decodePreset(row.preset) } : undefined;
+    }),
+
+  move: (id, revision, step, fragment) =>
+    Effect.promise(async () => {
+      const update = await env.DB.prepare(
+        "UPDATE sites SET position = position + ?3, revision = revision + 1, fragment = ?4 WHERE id = ?1 AND revision = ?2",
+      )
+        .bind(id, revision, step, fragment)
+        .run();
+      return update.meta.changes === 1;
     }),
 
   fragment: (id) =>
