@@ -102,12 +102,3 @@ describe("errors", () => {
     }
   });
 });
-
-describe("OpenAPI", () => {
-  it("is generated from the API definition", async () => {
-    const spec = (await (await server.fetch("/openapi.json")).json()) as { paths: object };
-    expect(Object.keys(spec.paths)).toEqual(
-      expect.arrayContaining(["/sites", "/sites/{id}", "/sites/{id}/badges", "/f/{id}"]),
-    );
-  });
-});

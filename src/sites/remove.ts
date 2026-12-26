@@ -8,4 +8,8 @@ export const removeBadge = (id: string, writeKey: string, badgeId: string) =>
     return badges.length === site.badges.length
       ? Effect.fail(new NotFound({ message: "No such Badge. Read the Site for its Badge IDs." }))
       : Effect.succeed({ next: { badges, preset: site.preset }, result: undefined });
-  }).pipe(Effect.map(({ state }) => state));
+  }).pipe(
+    Effect.map(({ state }) => state),
+    // A Site never grows this way.
+    Effect.catchTag("SiteTooLarge", Effect.die),
+  );

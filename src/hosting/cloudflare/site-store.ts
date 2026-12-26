@@ -1,12 +1,18 @@
 import { env } from "cloudflare:workers";
 import { Effect, Layer, Schema } from "effect";
 import { Badge, Preset } from "../../badges/badge.ts";
+import { SiteTooLarge } from "../../sites/errors.ts";
 import { SiteStore } from "../site-store.ts";
 
 const Badges = Schema.fromJsonString(Schema.Array(Badge));
 const encodeBadges = Schema.encodeSync(Badges);
 const decodeBadges = Schema.decodeUnknownSync(Badges);
 const decodePreset = Schema.decodeUnknownSync(Preset);
+
+// D1 allows 2,000,000 bytes in a row (https://developers.cloudflare.com/d1/platform/limits/). The Badges and
+// the Fragment are each one row's bulk; the rest is room for its other columns. Local D1 doesn't enforce it.
+const rowRoom = 1_999_000;
+const tooLarge = (text: string) => new TextEncoder().encode(text).byteLength > rowRoom;
 
 interface Row {
   readonly key_hash: string;
@@ -62,17 +68,28 @@ export const D1SiteStore = Layer.succeed(SiteStore, {
   // D1 runs a batch as one transaction. Every statement is guarded by the revision the caller read,
   // and the one that changes it goes last.
   save: (id, revision, { badges, preset }, fragment) =>
-    Effect.promise(async () => {
-      const [, , update] = await env.DB.batch([
-        env.DB.prepare(discardVersions).bind(id, revision),
-        env.DB.prepare(
-          "INSERT INTO versions SELECT id, position + 1, ?3, ?4 FROM sites WHERE id = ?1 AND revision = ?2",
-        ).bind(id, revision, encodeBadges(badges), preset),
-        env.DB.prepare(
-          "UPDATE sites SET position = position + 1, revision = revision + 1, fragment = ?3, published = 0 WHERE id = ?1 AND revision = ?2",
-        ).bind(id, revision, fragment),
-      ]);
-      return update?.meta.changes === 1;
+    Effect.suspend(() => {
+      const encoded = encodeBadges(badges);
+      if (tooLarge(encoded) || tooLarge(fragment)) {
+        return Effect.fail(
+          new SiteTooLarge({
+            message:
+              "This Site would be too large to store, so nothing changed. Remove some Badges, or add them to another Site.",
+          }),
+        );
+      }
+      return Effect.promise(async () => {
+        const [, , update] = await env.DB.batch([
+          env.DB.prepare(discardVersions).bind(id, revision),
+          env.DB.prepare(
+            "INSERT INTO versions SELECT id, position + 1, ?3, ?4 FROM sites WHERE id = ?1 AND revision = ?2",
+          ).bind(id, revision, encoded, preset),
+          env.DB.prepare(
+            "UPDATE sites SET position = position + 1, revision = revision + 1, fragment = ?3, published = 0 WHERE id = ?1 AND revision = ?2",
+          ).bind(id, revision, fragment),
+        ]);
+        return update?.meta.changes === 1;
+      });
     }),
 
   neighbour: (id, step) =>

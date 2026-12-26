@@ -78,6 +78,9 @@ pre code {
   font-size: 1.1rem;
   color: var(--soft);
 }
+.agents {
+  margin-top: 1rem;
+}
 .choices {
   display: grid;
   gap: 1rem;
@@ -284,8 +287,6 @@ html {
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
-}
-.about a {
   font-size: 0.8rem;
   color: var(--soft);
 }

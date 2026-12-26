@@ -3,8 +3,11 @@ import { defaultPreset } from "../badges/badge.ts";
 import { renderFragment } from "../badges/render.ts";
 import { SiteStore } from "../hosting/site-store.ts";
 import { hashKey } from "./authorize.ts";
+import { limit } from "./limit.ts";
 
-export const create = Effect.fn("create")(function* () {
+/** `ipAddress` is the caller's, which creation is limited by. */
+export const create = Effect.fn("create")(function* (ipAddress: string | undefined) {
+  yield* limit("create", ipAddress ?? "unknown");
   const store = yield* SiteStore;
   const id = crypto.randomUUID();
   const writeKey = crypto.getRandomValues(new Uint8Array(32)).toHex();

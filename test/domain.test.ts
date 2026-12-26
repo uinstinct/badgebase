@@ -138,3 +138,11 @@ describe("the web page with a domain", () => {
     expect(published).not.toContain("Saved, but not live yet.");
   });
 });
+
+describe("the guide with a domain", () => {
+  it("points the Includes at the domain, so that reads use no Worker", async () => {
+    const guide = await (await server.fetch("/llms.txt")).text();
+    expect(guide).toContain('data-service="https://badges.example.com"');
+    expect(guide).toContain('"SERVICE_URL": "https://badges.example.com"');
+  });
+});

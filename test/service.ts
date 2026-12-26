@@ -12,8 +12,15 @@ export const createService = (vars: Record<string, string> = {}, configPath = "w
     return url;
   };
 
+  // Site creation is limited by IP address, which Cloudflare puts in this header. Each Site made here comes
+  // from a new one, as from different people.
+  let clients = 0;
   const createSite = async () => {
-    const response = await server.fetch("/sites", { method: "POST" });
+    clients += 1;
+    const response = await server.fetch("/sites", {
+      method: "POST",
+      headers: { "cf-connecting-ip": `10.0.${Math.floor(clients / 256)}.${clients % 256}` },
+    });
     return (await response.json()) as { id: string; writeKey: string };
   };
 

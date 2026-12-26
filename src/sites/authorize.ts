@@ -1,6 +1,7 @@
 import { Effect } from "effect";
 import { SiteStore } from "../hosting/site-store.ts";
 import { noSuchSite, Unauthorized } from "./errors.ts";
+import { limit } from "./limit.ts";
 
 export const hashKey = (writeKey: string) =>
   Effect.promise(async () =>
@@ -20,4 +21,10 @@ export const authorize = Effect.fn("authorize")(function* (id: string, writeKey:
     });
   }
   return site;
+});
+
+/** As `authorize`, counted against the Site's write limit. Only the Owner's requests count. */
+export const authorizeWrite = Effect.fn("authorizeWrite")(function* (id: string, writeKey: string) {
+  yield* authorize(id, writeKey);
+  yield* limit("write", id);
 });
