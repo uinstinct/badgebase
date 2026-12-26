@@ -121,9 +121,9 @@ export const preview = (site: Pick<SiteState, "id" | "badges" | "preset">, shown
   <div data-badgebase="${site.id}" hx-disable>${new Html(renderFragment({ ...site, preset: shown }))}</div>
 </div>`;
 
-const look = (site: SiteState, focus: string) => html`
-<section class="card" aria-labelledby="look-title">
-  <h2 id="look-title">Look</h2>
+const presetCard = (site: SiteState, focus: string) => html`
+<section class="card" aria-labelledby="preset-title">
+  <h2 id="preset-title">Preset</h2>
   ${form(
     "/web/preset",
     site.id,
@@ -139,7 +139,7 @@ const look = (site: SiteState, focus: string) => html`
       )}
     </fieldset>
     <div id="preview" aria-live="polite">${preview(site, site.preset)}</div>
-    <button class="primary">Use this look</button>`,
+    <button class="primary">Use this Preset</button>`,
   )}
 </section>`;
 
@@ -219,7 +219,7 @@ ${
   }
 </section>
 
-${look(site, focus)}
+${presetCard(site, focus)}
 ${setup(address, service, site.id)}`;
 };
 

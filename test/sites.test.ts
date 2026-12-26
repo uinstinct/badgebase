@@ -113,5 +113,5 @@ describe("many writes at once, within the limit", () => {
     );
     expect(responses.map((response) => response.status)).toEqual(responses.map(() => 200));
     expect((await markup(id)).match(/<li /g)).toHaveLength(50);
-  }, 60_000);
+  });
 });

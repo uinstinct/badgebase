@@ -45,33 +45,34 @@ const styles = (preset: Exclude<Preset, "plain">, id: string, count: number) => 
     case "grid":
       return (
         reset +
-        `${list}{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(9rem,100%),1fr));gap:.75rem}` +
+        `${list}{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(13rem,100%),1fr));gap:.75rem}` +
         `${item}{min-width:0;padding:.75rem;border:1px solid rgba(128,128,128,.3);border-radius:.5rem}` +
         `${image}{width:100%;height:3.5rem}`
       );
     case "marquee": {
-      // A still, wrapped row unless motion is welcome, and again while the keyboard is in it. When moving,
-      // every Badge sits in the same grid cell and crosses the strip a fraction of a lap apart, so the
-      // loop needs no second copy of the Badges.
+      // A still, wrapped row. It becomes a strip only if motion is welcome and the window is too narrow for
+      // every Badge side by side: with fewer, a loop that shows each Badge once would be mostly gaps. It is
+      // still again while the keyboard is in it. Moving, every Badge sits in the same grid cell and crosses
+      // the strip one slot behind the next, so the loop needs no second copy of the Badges.
       const moving = `${list}:not(:has(:focus-visible))`;
-      const lap = Math.max(count, 8) * marqueeSeconds;
+      const lap = count * marqueeSeconds;
       const keyframes = `badgebase-${id}`;
       const delays = Array.from(
         { length: count },
         (_, index) =>
-          `${moving} .badgebase-item:nth-child(${index + 1}){animation-delay:-${(lap * (count - 1 - index)) / count}s}`,
+          `${moving} .badgebase-item:nth-child(${index + 1}){animation-delay:-${(count - 1 - index) * marqueeSeconds}s}`,
       ).join("");
       return (
         reset +
         row("3rem") +
-        "@media(prefers-reduced-motion:no-preference){" +
+        `@media(prefers-reduced-motion:no-preference) and (max-width:${count * marqueeSlot}rem){` +
         `${moving}{display:grid;grid-template-columns:minmax(0,100vw);gap:0;overflow:hidden;direction:ltr}` +
         `${moving} .badgebase-item{grid-area:1/1;justify-self:start;width:${marqueeSlot}rem;padding:0 .75rem;` +
         `animation:${keyframes} ${lap}s linear infinite}` +
         `${moving} .badgebase-item img{width:100%}` +
         delays +
         `${moving}:hover .badgebase-item{animation-play-state:paused}` +
-        `@keyframes ${keyframes}{from{transform:translateX(max(100vw,${(count - 1) * marqueeSlot}rem))}` +
+        `@keyframes ${keyframes}{from{transform:translateX(${(count - 1) * marqueeSlot}rem)}` +
         "to{transform:translateX(-100%)}}}"
       );
     }

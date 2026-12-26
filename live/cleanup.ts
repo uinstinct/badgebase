@@ -27,8 +27,12 @@ await attempt("service Worker", () =>
 );
 await attempt("custom domain", () => api("DELETE", `${bucket}/domains/custom/${process.env["LIVE_DOMAIN"]}`));
 await attempt("bucket contents", async () => {
-  for (const { key } of await api<ReadonlyArray<{ key: string }>>("GET", `${bucket}/objects`)) {
-    await api("DELETE", `${bucket}/objects/${encodeURIComponent(key)}`);
+  // Listed a page at a time, so list again until nothing is left.
+  const list = () => api<ReadonlyArray<{ key: string }>>("GET", `${bucket}/objects?per_page=1000`);
+  for (let objects = await list(); objects.length > 0; objects = await list()) {
+    for (const { key } of objects) {
+      await api("DELETE", `${bucket}/objects/${encodeURIComponent(key)}`);
+    }
   }
 });
 await attempt("bucket", () => api("DELETE", bucket));

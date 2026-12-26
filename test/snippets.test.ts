@@ -263,26 +263,28 @@ describe("attributes that libraries act on", () => {
       "lazy-src",
       "original",
     ].map((name) => `data-${name}="x"`);
-    const markers = ["id", "featured", "theme", "source", "upvotes", "product-id"].map((name) => `data-${name}`);
+    const markers = ["id", "featured", "theme", "source", "upvotes", "product-id"].map(
+      (name) => `data-${name}`,
+    );
     const attributes = [...libraries, ...markers].join(" ");
     const { added } = await add(`<a href="${href}" ${attributes}><img src="${src}" ${attributes}></a>`);
-    const names = (kept: Record<string, string> = {}) => Object.keys(kept).filter((name) => name.startsWith("data-"));
+    const names = (kept: Record<string, string> = {}) =>
+      Object.keys(kept).filter((name) => name.startsWith("data-"));
     expect(names(added[0]?.link)).toEqual(markers);
     expect(names(added[0]?.image)).toEqual(markers);
   });
 });
 
 describe("Markdown pasted beside a Snippet", () => {
-  it.each([
-    `[![Featured](${src})](${href})`,
-    `![Featured](${src})`,
-    `[Featured on Platform](${href})`,
-  ])("is reported: %s", async (markdown) => {
-    const { add } = await newSite();
-    const { added, rejected } = await add(`${good}\n\n${markdown}`);
-    expect(added).toHaveLength(1);
-    expect(rejected).toEqual([{ snippet: markdown, reason: expect.stringContaining("Markdown") }]);
-  });
+  it.each([`[![Featured](${src})](${href})`, `![Featured](${src})`, `[Featured on Platform](${href})`])(
+    "is reported: %s",
+    async (markdown) => {
+      const { add } = await newSite();
+      const { added, rejected } = await add(`${good}\n\n${markdown}`);
+      expect(added).toHaveLength(1);
+      expect(rejected).toEqual([{ snippet: markdown, reason: expect.stringContaining("Markdown") }]);
+    },
+  );
 });
 
 describe("a linked image in a div", () => {

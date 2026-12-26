@@ -198,7 +198,7 @@ describe("a Preset change", () => {
     await owner.keyboard.press("ArrowDown");
     await owner.keyboard.press("ArrowDown");
     await owner.locator("#preset-grid:checked").waitFor();
-    await activate(button("Use this look"));
+    await activate(button("Use this Preset"));
     ({ html } = await homepage((seen) => expect(seen).toContain("grid-template-columns")));
   }, slow);
 

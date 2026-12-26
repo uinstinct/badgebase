@@ -15,8 +15,7 @@ export const SitesLive = HttpApiBuilder.group(
     return handlers.handleAll({
       create: () =>
         HttpServerRequest.HttpServerRequest.pipe(
-          // Cloudflare sets this header itself, so a caller can't choose it.
-          Effect.flatMap((request) => create(request.headers["cf-connecting-ip"])),
+          Effect.flatMap((request) => create(request.headers)),
           Effect.provide(services),
         ),
       read: ({ params }) =>
