@@ -39,7 +39,8 @@ Then use one Include. The first two put Badges in the raw HTML, where Launch Pla
 
 ### Edge Include: a static website on Cloudflare
 
-Copy ${files}/badgebase.js into the project and run it as the Worker in front of the static files.
+Copy ${files}/badgebase.js next to the Wrangler config, outside the assets folder, and run it as the Worker
+in front of the static files.
 In wrangler.jsonc:
 
     "main": "badgebase.js",
