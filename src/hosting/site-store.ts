@@ -17,13 +17,23 @@ export interface SiteRecord extends Version {
   readonly published: boolean;
 }
 
+/** One version back, or one forward. */
+export type Step = -1 | 1;
+
 export class SiteStore extends Context.Service<
   SiteStore,
   {
     create(id: string, keyHash: string, version: Version, fragment: string): Effect.Effect<void>;
     find(id: string): Effect.Effect<SiteRecord | undefined>;
-    /** Stores the version after the current one. False, changing nothing, if `revision` is out of date. */
+    /**
+     * Stores the version after the current one, discarding any ahead of it and any more than 50 changes
+     * back. False, changing nothing, if `revision` is out of date.
+     */
     save(id: string, revision: number, version: Version, fragment: string): Effect.Effect<boolean>;
+    /** The version `step` away from the current one, if there is one. */
+    neighbour(id: string, step: Step): Effect.Effect<Version | undefined>;
+    /** Makes that version current. False, changing nothing, if `revision` is out of date. */
+    move(id: string, revision: number, step: Step, fragment: string): Effect.Effect<boolean>;
     fragment(id: string): Effect.Effect<string | undefined>;
   }
 >()("badgebase/SiteStore") {}
