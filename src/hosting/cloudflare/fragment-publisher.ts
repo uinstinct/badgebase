@@ -25,20 +25,43 @@ const purgeWorkersCache = (id: string) =>
     }
   }).pipe(Effect.ignore({ log: true }));
 
-/** Writes the file the CDN serves, then removes the CDN's copy of it. */
-const publishToCdn = (url: string, id: string, fragment: string) =>
-  Effect.tryPromise(async () => {
-    const bucket = env.FRAGMENTS;
-    if (!bucket) {
-      throw new Error("FRAGMENTS_URL is set but there is no FRAGMENTS R2 bucket binding.");
+/** Where Includes read Fragments from in domain mode, with no trailing slash. */
+export const fragmentsUrl = () => env.FRAGMENTS_URL?.replace(/\/+$/, "") || undefined;
+
+/**
+ * Stores the file the CDN serves, unless it already holds this revision or a later one. Each write is
+ * conditional on the file it read, so a slow writer can't put an old Fragment over a newer one.
+ */
+const storeNewest = async (bucket: R2Bucket, key: string, fragment: string, revision: number) => {
+  for (let tries = 0; tries < 10; tries += 1) {
+    const current = await bucket.head(key);
+    if (current && Number(current.customMetadata?.["revision"] ?? -1) >= revision) {
+      return;
     }
-    await bucket.put(`f/${id}`, fragment, {
+    const written = await bucket.put(key, fragment, {
+      onlyIf: current ? { etagMatches: current.etag } : new Headers({ "if-none-match": "*" }),
+      customMetadata: { revision: String(revision) },
       httpMetadata: {
         contentType: "text/html; charset=utf-8",
         // Browsers keep it 30 seconds. The CDN keeps it an hour, in case a purge is lost.
         cacheControl: "public, max-age=30, s-maxage=3600",
       },
     });
+    if (written) {
+      return;
+    }
+  }
+  throw new Error(`${key} kept changing while being stored.`);
+};
+
+/** Writes the file the CDN serves, then removes the CDN's copy of it. */
+const publishToCdn = (url: string, id: string, fragment: string, revision: number) =>
+  Effect.tryPromise(async () => {
+    const bucket = env.FRAGMENTS;
+    if (!bucket) {
+      throw new Error("FRAGMENTS_URL is set but there is no FRAGMENTS R2 bucket binding.");
+    }
+    await storeNewest(bucket, `f/${id}`, fragment, revision);
     const response = await fetch(`https://api.cloudflare.com/client/v4/zones/${env.ZONE_ID}/purge_cache`, {
       method: "POST",
       headers: { authorization: `Bearer ${env.PURGE_TOKEN}`, "content-type": "application/json" },
@@ -49,17 +72,21 @@ const publishToCdn = (url: string, id: string, fragment: string) =>
       throw new Error(`Purge failed: ${response.status} ${await response.text()}`);
     }
   }).pipe(
-    Effect.retry({ times: 2, schedule: Schedule.exponential("200 millis") }),
+    // R2 takes one write a second to a key, so the pauses add up to more than that.
+    Effect.retry({ times: 3, schedule: Schedule.exponential("300 millis") }),
     Effect.as(true),
     Effect.catch((error) => Effect.logError("Fragment not published", error).pipe(Effect.as(false))),
   );
 
 // The Worker serves the stored Fragment itself, so without a domain saving it is nearly publishing it.
-export const CloudflareFragmentPublisher = Layer.succeed(FragmentPublisher, {
-  publish: (id, fragment) =>
-    purgeWorkersCache(id).pipe(
-      Effect.andThen(
-        env.FRAGMENTS_URL ? publishToCdn(env.FRAGMENTS_URL, id, fragment) : Effect.succeed(true),
+export const CloudflareFragmentPublisher = Layer.sync(FragmentPublisher, () => {
+  const url = fragmentsUrl();
+  return {
+    target: url ?? "",
+    publish: (id, fragment, revision) =>
+      // A new Site has no cached copy yet, and purges are scarce.
+      (revision === 0 ? Effect.void : purgeWorkersCache(id)).pipe(
+        Effect.andThen(url ? publishToCdn(url, id, fragment, revision) : Effect.succeed(true)),
       ),
-    ),
+  };
 });

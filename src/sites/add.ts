@@ -10,13 +10,20 @@ const addresses = ({ link, image }: NewBadge) => JSON.stringify([link["href"], i
 
 export const addSnippets = (id: string, writeKey: string, paste: string) =>
   Effect.gen(function* () {
-    if (new TextEncoder().encode(paste).byteLength > pasteLimit) {
-      return yield* new PasteTooLarge({
-        message: "One paste is limited to 1 MB. Send the Snippets in smaller parts.",
-      });
-    }
-    const parsed = parseSnippets(paste);
-    return yield* change(id, writeKey, (site) => {
+    // Run by `change` only once the Write Key and the write limit have passed, and once if reapplied.
+    const parse = yield* Effect.cached(
+      Effect.suspend(() =>
+        new TextEncoder().encode(paste).byteLength > pasteLimit
+          ? Effect.fail(
+              new PasteTooLarge({
+                message: "One paste is limited to 1 MB. Send the Snippets in smaller parts.",
+              }),
+            )
+          : Effect.sync(() => parseSnippets(paste)),
+      ),
+    );
+    return yield* change(id, writeKey, (site) =>
+      Effect.map(parse, (parsed) => {
       const known = new Map(site.badges.map((badge) => [addresses(badge), badge]));
       const added: Array<Badge> = [];
       const unchanged: Array<Badge> = [];
@@ -34,5 +41,5 @@ export const addSnippets = (id: string, writeKey: string, paste: string) =>
       return added.length === 0
         ? { result }
         : { next: { badges: [...site.badges, ...added], preset: site.preset }, result };
-    }).pipe(Effect.map(({ state, result }) => ({ ...state, ...result })));
+      })).pipe(Effect.map(({ state, result }) => ({ ...state, ...result })));
   });

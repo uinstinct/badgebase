@@ -4,6 +4,8 @@
   "main": "src/worker.ts",
   "compatibility_date": "2026-12-17",
   "cache": { "enabled": true },
+  // Publishes Sites that are not live, such as those made before a domain was added.
+  "triggers": { "crons": ["* * * * *"] },
   "assets": { "directory": "./public" },
   "d1_databases": [
     {

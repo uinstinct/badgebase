@@ -15,7 +15,8 @@ export interface SiteRecord extends Version {
   readonly revision: number;
   readonly canUndo: boolean;
   readonly canRedo: boolean;
-  readonly published: boolean;
+  /** The publisher target the current revision is live at, or null if it has not been published. */
+  readonly publishedTo: string | null;
 }
 
 /** One version back, or one forward. */
@@ -43,7 +44,9 @@ export class SiteStore extends Context.Service<
     move(id: string, revision: number, step: Step, fragment: string): Effect.Effect<boolean>;
     /** The last saved Fragment, and the revision it belongs to. */
     fragment(id: string): Effect.Effect<{ readonly fragment: string; readonly revision: number } | undefined>;
-    /** Records whether the Site is live. Given a revision, only if nothing has been written since. */
-    setPublished(id: string, published: boolean, revision?: number): Effect.Effect<void>;
+    /** Records where `revision` is live, or null. Does nothing if something has been written since. */
+    setPublished(id: string, publishedTo: string | null, revision: number): Effect.Effect<void>;
+    /** Up to `limit` Sites, chosen at random, whose current version is not live at `target`. */
+    unpublished(target: string, limit: number): Effect.Effect<ReadonlyArray<string>>;
   }
 >()("badgebase/SiteStore") {}

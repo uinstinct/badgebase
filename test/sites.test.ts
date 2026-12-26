@@ -102,3 +102,16 @@ describe("errors", () => {
     }
   });
 });
+
+describe("many writes at once, within the limit", () => {
+  it("keeps every one", async () => {
+    const { id, writeKey } = await createSite();
+    const responses = await Promise.all(
+      Array.from({ length: 50 }, (_, index) =>
+        send(writeKey, "POST", `/sites/${id}/badges`, { snippets: snippet(`b${index}`) }),
+      ),
+    );
+    expect(responses.map((response) => response.status)).toEqual(responses.map(() => 200));
+    expect((await markup(id)).match(/<li /g)).toHaveLength(50);
+  }, 60_000);
+});

@@ -1,9 +1,8 @@
-import { env } from "cloudflare:workers";
-import { Layer } from "effect";
+import { Effect, Layer } from "effect";
 import { HttpRouter, HttpServer } from "effect/http";
 import { HttpApiBuilder } from "effect/http-api";
 import { Api } from "./api/index.ts";
-import { CloudflareFragmentPublisher } from "./hosting/cloudflare/fragment-publisher.ts";
+import { CloudflareFragmentPublisher, fragmentsUrl } from "./hosting/cloudflare/fragment-publisher.ts";
 import { CloudflareRateLimiter } from "./hosting/cloudflare/rate-limiter.ts";
 import { D1SiteStore } from "./hosting/cloudflare/site-store.ts";
 import { AuthLive } from "./http/auth.ts";
@@ -14,13 +13,14 @@ import { HistoryLive } from "./http/history.ts";
 import { PresetLive } from "./http/preset.ts";
 import { PublishingLive } from "./http/publishing.ts";
 import { SitesLive } from "./http/sites.ts";
+import { publishPending } from "./sites/publish.ts";
 import { webRoutes } from "./web/routes.ts";
 
 const Hosting = Layer.mergeAll(D1SiteStore, CloudflareFragmentPublisher, CloudflareRateLimiter);
 
 const Routes = Layer.mergeAll(
   HttpApiBuilder.layer(Api, { openapiPath: "/openapi.json" }),
-  guideRoute(env.FRAGMENTS_URL),
+  guideRoute(fragmentsUrl()),
   UnknownRoute,
   BodyLimit,
 ).pipe(
@@ -28,7 +28,7 @@ const Routes = Layer.mergeAll(
   Layer.provide([AuthLive, RequestBodyLive, FailuresLive]),
 );
 
-const Web = webRoutes(() => env.FRAGMENTS_URL);
+const Web = webRoutes(fragmentsUrl);
 
 const { handler } = HttpRouter.toWebHandler(
   Layer.mergeAll(Routes, Web).pipe(Layer.provide(Hosting), Layer.provide(HttpServer.layerServices)),
@@ -42,5 +42,9 @@ export default {
       response.headers.set("cache-control", "no-store");
     }
     return response;
+  },
+  // The Cron Trigger. See docs/domain-mode.md.
+  async scheduled() {
+    await Effect.runPromise(publishPending().pipe(Effect.provide(Hosting)));
   },
 } satisfies ExportedHandler<Env>;
