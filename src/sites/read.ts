@@ -8,5 +8,5 @@ export const read = (id: string, writeKey: string) => authorize(id, writeKey).pi
 
 export const readFragment = Effect.fn("readFragment")(function* (id: string) {
   const store = yield* SiteStore;
-  return (yield* store.fragment(id)) ?? (yield* noSuchSite);
+  return (yield* store.fragment(id))?.fragment ?? (yield* noSuchSite);
 });

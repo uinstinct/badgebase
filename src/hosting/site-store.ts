@@ -22,8 +22,11 @@ export class SiteStore extends Context.Service<
   {
     create(id: string, keyHash: string, version: Version, fragment: string): Effect.Effect<void>;
     find(id: string): Effect.Effect<SiteRecord | undefined>;
-    /** Stores the version after the current one. False, changing nothing, if `revision` is out of date. */
+    /** Stores the version after the current one, as not yet published. False, changing nothing, if `revision` is out of date. */
     save(id: string, revision: number, version: Version, fragment: string): Effect.Effect<boolean>;
-    fragment(id: string): Effect.Effect<string | undefined>;
+    /** The last saved Fragment, and the revision it belongs to. */
+    fragment(id: string): Effect.Effect<{ readonly fragment: string; readonly revision: number } | undefined>;
+    /** Records whether the Site is live. Given a revision, only if nothing has been written since. */
+    setPublished(id: string, published: boolean, revision?: number): Effect.Effect<void>;
   }
 >()("badgebase/SiteStore") {}

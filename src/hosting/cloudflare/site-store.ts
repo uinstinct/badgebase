@@ -62,7 +62,7 @@ export const D1SiteStore = Layer.succeed(SiteStore, {
           "INSERT OR REPLACE INTO versions SELECT id, position + 1, ?3, ?4 FROM sites WHERE id = ?1 AND revision = ?2",
         ).bind(id, revision, encodeBadges(badges), preset),
         env.DB.prepare(
-          "UPDATE sites SET position = position + 1, revision = revision + 1, fragment = ?3 WHERE id = ?1 AND revision = ?2",
+          "UPDATE sites SET position = position + 1, revision = revision + 1, fragment = ?3, published = 0 WHERE id = ?1 AND revision = ?2",
         ).bind(id, revision, fragment),
       ]);
       return update?.meta.changes === 1;
@@ -70,9 +70,18 @@ export const D1SiteStore = Layer.succeed(SiteStore, {
 
   fragment: (id) =>
     Effect.promise(async () => {
-      const fragment = await env.DB.prepare("SELECT fragment FROM sites WHERE id = ?1")
+      const row = await env.DB.prepare("SELECT fragment, revision FROM sites WHERE id = ?1")
         .bind(id)
-        .first<string>("fragment");
-      return fragment ?? undefined;
+        .first<{ fragment: string; revision: number }>();
+      return row ?? undefined;
+    }),
+
+  setPublished: (id, published, revision) =>
+    Effect.promise(async () => {
+      await env.DB.prepare(
+        "UPDATE sites SET published = ?2 WHERE id = ?1 AND revision = IFNULL(?3, revision)",
+      )
+        .bind(id, published ? 1 : 0, revision ?? null)
+        .run();
     }),
 });
