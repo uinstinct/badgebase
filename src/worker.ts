@@ -14,6 +14,7 @@ import { HistoryLive } from "./http/history.ts";
 import { PresetLive } from "./http/preset.ts";
 import { PublishingLive } from "./http/publishing.ts";
 import { SitesLive } from "./http/sites.ts";
+import { webRoutes } from "./web/routes.ts";
 
 const Hosting = Layer.mergeAll(D1SiteStore, CloudflareFragmentPublisher, CloudflareRateLimiter);
 
@@ -24,11 +25,14 @@ const Routes = Layer.mergeAll(
   BodyLimit,
 ).pipe(
   Layer.provide([SitesLive, BadgesLive, HistoryLive, PresetLive, PublishingLive]),
-  Layer.provide([AuthLive, RequestBodyLive, FailuresLive, Hosting]),
-  Layer.provide(HttpServer.layerServices),
+  Layer.provide([AuthLive, RequestBodyLive, FailuresLive]),
 );
 
-const { handler } = HttpRouter.toWebHandler(Routes);
+const Web = webRoutes(() => env.FRAGMENTS_URL);
+
+const { handler } = HttpRouter.toWebHandler(
+  Layer.mergeAll(Routes, Web).pipe(Layer.provide(Hosting), Layer.provide(HttpServer.layerServices)),
+);
 
 export default {
   async fetch(request) {
