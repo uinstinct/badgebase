@@ -1,0 +1,19 @@
+// wrangler.jsonc as an operator who allows more writes would have it.
+{
+  "name": "badgebase",
+  "main": "../src/worker.ts",
+  "compatibility_date": "2026-12-17",
+  "cache": { "enabled": true },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "badgebase",
+      "database_id": "00000000-0000-0000-0000-000000000000",
+      "migrations_dir": "../migrations"
+    }
+  ],
+  "ratelimits": [
+    { "name": "CREATE_LIMIT", "namespace_id": "1001", "simple": { "limit": 10, "period": 60 } },
+    { "name": "WRITE_LIMIT", "namespace_id": "1002", "simple": { "limit": 1000, "period": 60 } }
+  ]
+}

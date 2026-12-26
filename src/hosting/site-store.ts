@@ -1,5 +1,6 @@
 import { Context, type Effect } from "effect";
 import type { Badge, Preset } from "../badges/badge.ts";
+import type { SiteTooLarge } from "../sites/errors.ts";
 
 /** One numbered version of a Site. */
 export interface Version {
@@ -27,9 +28,15 @@ export class SiteStore extends Context.Service<
     find(id: string): Effect.Effect<SiteRecord | undefined>;
     /**
      * Stores the version after the current one, as not yet published, discarding any ahead of it and any
-     * more than 50 changes back. False, changing nothing, if `revision` is out of date.
+     * more than 50 changes back. False, changing nothing, if `revision` is out of date. Fails, changing
+     * nothing, if the Site is too large to store.
      */
-    save(id: string, revision: number, version: Version, fragment: string): Effect.Effect<boolean>;
+    save(
+      id: string,
+      revision: number,
+      version: Version,
+      fragment: string,
+    ): Effect.Effect<boolean, SiteTooLarge>;
     /** The version `step` away from the current one, if there is one. */
     neighbour(id: string, step: Step): Effect.Effect<Version | undefined>;
     /** Makes that version current, as not yet published. False, changing nothing, if `revision` is out of date. */

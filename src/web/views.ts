@@ -59,7 +59,8 @@ ${alert(error)}
       <button>Open Site</button>`,
     )}
   </section>
-</div>`;
+</div>
+<p class="hint agents">Using an agent? Point it at <a href="/llms.txt">/llms.txt</a> and it can do all of this itself.</p>`;
 
 /** The one time the Write Key is shown. */
 export const writeKeyNotice = (siteId: string, writeKey: string) => html`

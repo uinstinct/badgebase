@@ -229,8 +229,9 @@ export const webRoutes = (fragmentsUrl: () => string | undefined) =>
         }).pipe(Effect.provide(services)),
       );
 
-      yield* post("/web/create", () =>
-        create().pipe(
+      yield* post("/web/create", (_, request) =>
+        // Cloudflare sets this header itself, so a caller can't choose it.
+        create(request.headers["cf-connecting-ip"]).pipe(
           Effect.flatMap(({ id, writeKey }) =>
             read(id, writeKey).pipe(
               Effect.flatMap((site) => view({ site })),

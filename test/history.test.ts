@@ -1,7 +1,8 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createService } from "./service.ts";
 
-const { server, start, createSite, send } = createService();
+// One Site here takes over 100 writes, so this service is configured with a higher write limit.
+const { server, start, createSite, send } = createService({}, "test/wrangler.history.jsonc");
 
 beforeAll(start);
 afterAll(() => server.close());

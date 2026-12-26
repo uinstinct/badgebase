@@ -9,13 +9,17 @@ beforeAll(async () => {
 });
 afterAll(() => server.close());
 
-/** A browser on the page: keeps the cookie and posts forms as htmx does. */
+let visitors = 0;
+
+/** A browser on the page: keeps the cookie and posts forms as htmx does. Each has its own IP address. */
 const browser = () => {
+  visitors += 1;
+  const ipAddress = `10.1.0.${visitors}`;
   let cookie = "";
   const request = async (path: string, init: RequestInit = {}) => {
     const response = await fetch(`${origin}${path}`, {
       ...init,
-      headers: { cookie, "hx-request": "true", ...init.headers },
+      headers: { cookie, "hx-request": "true", "cf-connecting-ip": ipAddress, ...init.headers },
     });
     const set = response.headers.get("set-cookie");
     if (set) {
@@ -106,6 +110,17 @@ describe("creating a Site", () => {
     expect(html).toContain("run_worker_first");
     expect(html).toContain("429");
     expect(html).toContain("may not see");
+  });
+});
+
+describe("limits", () => {
+  it("are explained on the page", async () => {
+    const page = browser();
+    let last = "";
+    for (let count = 0; count < 11; count += 1) {
+      last = (await page.post("/web/create")).html;
+    }
+    expect(last).toContain("Too many new Sites from this IP address. Wait a minute, then try again.");
   });
 });
 

@@ -31,3 +31,15 @@ export class NoHistory extends Schema.TaggedError<NoHistory>()(
 ) {}
 
 export const noSuchSite = new NotFound({ message: "No such Site. Check the site ID." });
+
+export class TooManyRequests extends Schema.TaggedError<TooManyRequests>()(
+  "TooManyRequests",
+  { message: Schema.String },
+  { httpApiStatus: 429 },
+) {}
+
+export class SiteTooLarge extends Schema.TaggedError<SiteTooLarge>()(
+  "SiteTooLarge",
+  { message: Schema.String },
+  { httpApiStatus: 413 },
+) {}

@@ -13,4 +13,8 @@ export const setOrder = (id: string, writeKey: string, ids: ReadonlyArray<string
     );
     const moved = badges.some((badge, index) => badge !== site.badges[index]);
     return { ...(moved ? { next: { badges, preset: site.preset } } : {}), result: undefined };
-  }).pipe(Effect.map(({ state }) => state));
+  }).pipe(
+    Effect.map(({ state }) => state),
+    // A Site never grows this way.
+    Effect.catchTag("SiteTooLarge", Effect.die),
+  );

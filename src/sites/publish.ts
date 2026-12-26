@@ -1,7 +1,7 @@
 import { Effect } from "effect";
 import { FragmentPublisher } from "../hosting/fragment-publisher.ts";
 import { SiteStore } from "../hosting/site-store.ts";
-import { authorize } from "./authorize.ts";
+import { authorize, authorizeWrite } from "./authorize.ts";
 import { noSuchSite } from "./errors.ts";
 import { toState } from "./state.ts";
 
@@ -31,7 +31,7 @@ export const publishLatest = Effect.fn("publishLatest")(function* (id: string) {
 
 /** Publishes what is already saved. Changes nothing, so it is safe to repeat. */
 export const publishAgain = Effect.fn("publishAgain")(function* (id: string, writeKey: string) {
-  yield* authorize(id, writeKey);
+  yield* authorizeWrite(id, writeKey);
   const published = yield* publishLatest(id);
   return { ...toState(yield* authorize(id, writeKey)), published };
 });
