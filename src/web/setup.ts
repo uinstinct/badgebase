@@ -1,7 +1,5 @@
 import { html } from "./html.ts";
 
-const source = "https://github.com/uinstinct/badgebase/blob/main/includes";
-
 const code = (id: string, text: string) => html`<div class="code">
   <pre id="${id}" tabindex="0"><code>${text}</code></pre>
   <button type="button" class="copy" data-copy="${id}">Copy</button>
@@ -34,11 +32,17 @@ const badges = (await fragment("${service}", "${siteId}")) ?? "";
 // In your homepage template, unescaped:
 const placeholder = \`<div data-badgebase="${siteId}">\${badges}</div>\`;`;
 
-const scriptCode = (service: string, siteId: string) => `${placeholder(siteId)}
-<script src="/badgebase.js" data-service="${service}" defer></script>`;
+// The script reads from the address it came from. With a domain, it has to be told that Fragments are there.
+const scriptCode = (address: string, service: string, siteId: string) => {
+  const reads = service === address ? "" : ` data-service="${service}"`;
+  return `${placeholder(siteId)}
+<script src="${address}/script.js"${reads} defer></script>`;
+};
 
-/** How to put a Site's Badges on its website. */
-export const setup = (service: string, siteId: string) => html`
+const download = html`<a href="/badgebase.js" download>badgebase.js</a>`;
+
+/** How to put a Site's Badges on its website. `address` is the service's own, `service` where Fragments are. */
+export const setup = (address: string, service: string, siteId: string) => html`
 <section id="setup-${siteId}" class="card" aria-labelledby="setup-title" hx-preserve>
   <h2 id="setup-title">Put your Badges on your website</h2>
   <p>Set this up once. After that, changes here appear on your website within about 30 seconds, without a rebuild.
@@ -49,7 +53,7 @@ export const setup = (service: string, siteId: string) => html`
     <p>Badges are in your page's raw HTML, so Launch Platforms can see them.</p>
     <ol>
       <li>Add the Placeholder to your homepage, where the Badges should appear.${code("edge-placeholder", placeholder(siteId))}</li>
-      <li>Save <a href="${source}/badgebase.js">badgebase.js</a> next to your Wrangler config, outside the folder of static files.</li>
+      <li>Save ${download} next to your Wrangler config, outside the folder of static files.</li>
       <li>Set up <code>wrangler.jsonc</code> like this, then run <code>npx wrangler deploy</code>.${code("edge-config", edgeConfig(service))}</li>
     </ol>
     <p><strong>Why only the homepage:</strong> every view of a page that uses the Include spends one of your website's own
@@ -61,7 +65,7 @@ export const setup = (service: string, siteId: string) => html`
     <summary><strong>Server Include</strong> <span>Server-rendered website, any host</span></summary>
     <p>Badges are in your page's raw HTML, so Launch Platforms can see them. No Cloudflare needed.</p>
     <ol>
-      <li>Save <a href="${source}/badgebase.js">badgebase.js</a> in your project.</li>
+      <li>Save ${download} in your project.</li>
       <li>Ask it for your Badges when you render the homepage.${code("server-code", serverCode(service, siteId))}</li>
     </ol>
     <p>Not using JavaScript? Fetch <code>${service}/f/${siteId}</code>, keep it for 30 seconds, and write it inside
@@ -74,8 +78,7 @@ export const setup = (service: string, siteId: string) => html`
       JavaScript in the visitor's browser, so they are not in your raw HTML. Use it only if neither Include above
       fits your hosting.</p>
     <ol>
-      <li>Save <a href="${source}/script.js">script.js</a> on your website as <code>/badgebase.js</code>.</li>
-      <li>Add this to your homepage.${code("script-code", scriptCode(service, siteId))}</li>
+      <li>Add this to your homepage. There is no file to copy.${code("script-code", scriptCode(address, service, siteId))}</li>
     </ol>
   </details>
 

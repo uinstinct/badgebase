@@ -151,6 +151,8 @@ export interface Added {
 
 export interface View {
   readonly site: SiteState;
+  /** The service's own address. */
+  readonly address: string;
   /** Where Includes read Fragments from. */
   readonly service: string;
   /** The id of the element to focus. */
@@ -161,7 +163,7 @@ export interface View {
   readonly paste?: string | undefined;
 }
 
-export const signedIn = ({ site, service, focus = "", error, rejected = [], paste = "" }: View) => {
+export const signedIn = ({ site, address, service, focus = "", error, rejected = [], paste = "" }: View) => {
   const step = (name: "undo" | "redo", label: string, possible: boolean) =>
     form(
       `/web/${name}`,
@@ -218,7 +220,7 @@ ${
 </section>
 
 ${look(site, focus)}
-${setup(service, site.id)}`;
+${setup(address, service, site.id)}`;
 };
 
 export const page = (main: Html, notice: Html | undefined, status: string) => html`<!doctype html>

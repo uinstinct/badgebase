@@ -5,8 +5,10 @@ export { LastKnownFragment } from "../includes/badgebase.js";
 /**
  * A real website has its site ID written in its pages and uses the include as its Worker.
  * The test site gets the ID and Badgebase's address from variables, so tests can use a new Site.
+ * `WORKER_URL` is Badgebase's own address, needed when Fragments are elsewhere (domain mode).
+ * `RESTARTED` marks a new deployment, so a test can wait for it.
  *
- * @typedef {{ ASSETS: Fetcher, SERVICE_URL: string, SITE_ID: string, LAST_KNOWN: DurableObjectNamespace }} TestSiteEnv
+ * @typedef {{ ASSETS: Fetcher, SERVICE_URL: string, WORKER_URL?: string, RESTARTED?: string, SITE_ID: string, LAST_KNOWN: DurableObjectNamespace }} TestSiteEnv
  */
 
 /** @param {Response} page @param {TestSiteEnv} env */
@@ -17,9 +19,13 @@ const fillIn = (page, env) =>
         element.setAttribute("data-badgebase", env.SITE_ID);
       },
     })
-    .on("script[data-service]", {
+    .on('script[src$="/script.js"]', {
       element: (element) => {
-        element.setAttribute("data-service", env.SERVICE_URL);
+        const address = env.WORKER_URL || env.SERVICE_URL;
+        element.setAttribute("src", new URL("/script.js", address).href);
+        if (address !== env.SERVICE_URL) {
+          element.setAttribute("data-service", env.SERVICE_URL);
+        }
       },
     })
     .transform(page);
@@ -52,6 +58,10 @@ export default {
       fetch: async (/** @type {Request} */ assetRequest) => fillIn(await env.ASSETS.fetch(assetRequest), env),
       connect: env.ASSETS.connect,
     };
-    return edge.fetch(request, { ...env, ASSETS: assets });
+    const response = await edge.fetch(request, { ...env, ASSETS: assets });
+    if (env.RESTARTED) {
+      response.headers.set("x-test-site-restarted", env.RESTARTED);
+    }
+    return response;
   },
 };
