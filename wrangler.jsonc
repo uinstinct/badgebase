@@ -3,6 +3,7 @@
   "name": "badgebase",
   "main": "src/worker.ts",
   "compatibility_date": "2026-12-17",
+  "cache": { "enabled": true },
   "d1_databases": [
     {
       "binding": "DB",

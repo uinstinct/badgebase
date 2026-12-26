@@ -20,7 +20,9 @@ const newSite = async () => {
     const response = await send(site.writeKey, "POST", `/sites/${site.id}/badges`, { snippets });
     return (await response.json()) as Added;
   };
-  const fragment = async () => (await server.fetch(`/f/${site.id}`)).text();
+  // The Preset's CSS comes first and is not what these tests are about.
+  const fragment = async () =>
+    (await (await server.fetch(`/f/${site.id}`)).text()).replace(/^<style>.*?<\/style>/s, "");
   return { ...site, add, fragment };
 };
 
@@ -158,11 +160,14 @@ describe("a bad Snippet", () => {
 });
 
 describe("a duplicate", () => {
-  it("changes nothing when retried", async () => {
-    const { add } = await newSite();
+  it("changes nothing and creates no history version when retried", async () => {
+    const { add, id, writeKey } = await newSite();
     const first = await add(good);
     const again = await add(`<a href="${href}" rel="other"><img src="${src}" alt="other"></a>`);
     expect(again).toMatchObject({ added: [], unchanged: first.added, rejected: [], badges: first.badges });
+    // One undo goes back past the only version that was made.
+    const undone = await send(writeKey, "POST", `/sites/${id}/undo`);
+    expect(await undone.json()).toMatchObject({ badges: [], canUndo: false });
   });
 
   it("within one paste is added once", async () => {

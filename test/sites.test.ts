@@ -9,6 +9,10 @@ afterAll(() => server.close());
 const snippet = (name: string) =>
   `<a href="https://${name}.example/p?a=1&amp;b=2" rel="noopener"><img src="https://${name}.example/badge.svg" alt="Featured on ${name}"></a>`;
 
+/** The Fragment without its Preset's CSS. */
+const markup = async (id: string) =>
+  (await (await server.fetch(`/f/${id}`)).text()).replace(/^<style>.*<\/style>/s, "");
+
 describe("a new Site", () => {
   it("is created with a site ID and a Write Key", async () => {
     const response = await server.fetch("/sites", { method: "POST" });
@@ -59,7 +63,7 @@ describe("adding a Snippet", () => {
     const response = await server.fetch(`/f/${id}`);
     expect(response.headers.get("content-type")).toBe("text/html; charset=utf-8");
     expect(response.headers.get("access-control-allow-origin")).toBe("*");
-    expect(await response.text()).toBe(
+    expect(await markup(id)).toBe(
       '<ul class="badgebase"><li class="badgebase-item"><a href="https://two.example/p?a=1&amp;b=2" rel="noopener"><img src="https://two.example/badge.svg" alt="Featured on two"></a></li></ul>',
     );
   });
@@ -88,7 +92,7 @@ describe("errors", () => {
     const response = await send("wrong", "POST", `/sites/${id}/badges`, { snippets: snippet("no") });
     expect(response.status).toBe(401);
     expect(await response.json()).toMatchObject({ message: expect.stringContaining("Wrong Write Key") });
-    expect(await (await server.fetch(`/f/${id}`)).text()).toBe('<ul class="badgebase"></ul>');
+    expect(await markup(id)).toBe('<ul class="badgebase"></ul>');
   });
 
   it("say the Site does not exist", async () => {
