@@ -36,12 +36,14 @@ const { handler } = HttpRouter.toWebHandler(
 
 export default {
   async fetch(request) {
-    const response = explain(await handler(request));
+    // HEAD is GET without the body.
+    const head = request.method === "HEAD";
+    const response = explain(await handler(head ? new Request(request, { method: "GET" }) : request));
     // Workers Cache sits in front of everything and keeps a response with no Cache-Control for hours.
     if (!response.headers.has("cache-control")) {
       response.headers.set("cache-control", "no-store");
     }
-    return response;
+    return head ? new Response(null, response) : response;
   },
   // The Cron Trigger. See docs/domain-mode.md.
   async scheduled() {

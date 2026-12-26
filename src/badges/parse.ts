@@ -3,6 +3,7 @@ import { type NewBadge, Rejection } from "./badge.ts";
 
 type Node = DefaultTreeAdapterTypes.ChildNode;
 type Element = DefaultTreeAdapterTypes.Element;
+type TextNode = DefaultTreeAdapterTypes.TextNode;
 
 /** Elements in document order. `visit` returns false to skip an element's children. */
 const walk = (roots: ReadonlyArray<Node>, visit: (element: Element) => boolean) => {
@@ -26,10 +27,16 @@ const firstImage = (link: Element) => {
   return image;
 };
 
-// Attribute names are written into the Fragment unescaped, so only plain ones pass. The prefixes are ones
-// that libraries read as code or behaviour, and our own.
-const dataName =
-  /^data-(?!on|hx-|ng-|x-|v-|wp-|bs-|bind|action|controller|method|remote|turbo|badgebase)[a-z0-9_.-]+$/;
+// Attribute names are written into the Fragment unescaped, so only plain ones pass. The refused prefixes are
+// ones that libraries read as code or behaviour, or that lazy loaders swap in for an address, and our own.
+const behaviour = [
+  "on|bind|action|controller|method|remote|turbo|badgebase",
+  // Frameworks and component libraries.
+  "hx-|ng-|x-|v-|wp-|bs-|ic-|up-|mdb-|uk-|te-|hs-|ajax|toggle|target|dismiss|slide|ride|spy|parent",
+  // Lazy loaders.
+  "src|sizes|lazy|original|bg|echo|ll-",
+].join("|");
+const dataName = new RegExp(`^data-(?!${behaviour})[a-z0-9_.-]+$`);
 const simpleToken = /^[A-Za-z0-9_.-]*$/;
 
 const keep = (element: Element, names: ReadonlyArray<string>) =>
@@ -46,11 +53,9 @@ const isHttps = (address: string) => /^https:\/\//i.test(address) && URL.canPars
 // so that a long run of commas is scanned once.
 const srcsetCandidate = /[\t\n\f\r ,]*([^\t\n\f\r ,](?:[^\t\n\f\r ]*[^\t\n\f\r ,])?)(?:,|[^,]*)/gy;
 
+/** A link's Badge, or why it can't be one. The link must contain an image. */
 const toBadge = (link: Element): NewBadge | string => {
-  const image = firstImage(link);
-  if (!image) {
-    return "This link has no image. A Badge is a link that contains an image.";
-  }
+  const image = firstImage(link) as Element;
   const kept = {
     link: keep(link, ["href", "rel", "title"]),
     image: keep(image, ["src", "srcset", "alt", "width", "height"]),
@@ -74,6 +79,9 @@ const unusable: Record<string, string> = {
   iframe: "An iframe can't be a Badge. Paste the Launch Platform's link and image markup instead.",
 };
 
+// A Markdown image or link, including a linked image.
+const markdownLink = /!?\[(?:!\[[^[\]]*\]\([^()]*\)|[^[\]]*)\]\(\s*https?:[^()]*(?:\([^()]*\)[^()]*)*\)/g;
+
 const quoteLimit = 200;
 
 /** Turns pasted text into Badges and a list of rejections. */
@@ -86,20 +94,56 @@ export const parseSnippets = (paste: string) => {
   };
   // Scripting off, so that the fallback link inside <noscript> is read as markup.
   const root = parseFragment(paste, { scriptingEnabled: false, sourceCodeLocationInfo: true });
+  const source = ({ sourceCodeLocation: at }: Element | TextNode) =>
+    at ? paste.slice(at.startOffset, at.endOffset) : "";
+  const rejectMarkdown = (nodes: ReadonlyArray<Node>) => {
+    for (const node of nodes) {
+      if (node.nodeName === "#text") {
+        for (const [markdown] of (node as TextNode).value.matchAll(markdownLink)) {
+          reject(markdown, "This is Markdown. Paste the Launch Platform's HTML snippet instead.");
+        }
+      }
+    }
+  };
+  // When a paste closes tags in the wrong order, the parser splits a link in two: the one written, left empty,
+  // and a copy of it, with no place in the source, that holds the image. They are one Snippet.
+  const written = new Map<string, string>();
+  const copies = new Set<string>();
+  const imageless: Array<Element> = [];
+  const attributesOf = ({ attrs }: Element) => JSON.stringify(attrs);
+
+  rejectMarkdown(root.childNodes);
   walk(root.childNodes, (element) => {
     const isLink = element.tagName === "a";
+    if (isLink) {
+      if (element.sourceCodeLocation) {
+        written.set(attributesOf(element), source(element));
+      } else if (firstImage(element)) {
+        copies.add(attributesOf(element));
+      }
+      if (!firstImage(element)) {
+        imageless.push(element);
+        rejectMarkdown(element.childNodes);
+        return true;
+      }
+    }
     const result = isLink ? toBadge(element) : unusable[element.tagName];
     if (result === undefined) {
+      rejectMarkdown(element.childNodes);
       return true;
     }
     if (typeof result === "string") {
-      const { startOffset, endOffset } = element.sourceCodeLocation ?? { startOffset: 0, endOffset: 0 };
-      reject(paste.slice(startOffset, endOffset), result);
+      reject(source(element) || (written.get(attributesOf(element)) ?? ""), result);
     } else {
       badges.push(result);
     }
     return false;
   });
+  for (const link of imageless) {
+    if (link.sourceCodeLocation && !copies.has(attributesOf(link))) {
+      reject(source(link), "This link has no image. A Badge is a link that contains an image.");
+    }
+  }
   if (badges.length === 0 && rejected.length === 0 && paste.trim() !== "") {
     reject(paste.trim(), "No link with an image was found.");
   }

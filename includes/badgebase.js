@@ -6,7 +6,7 @@
 const FRESH_MS = 30_000;
 const TIMEOUT_MS = 800;
 
-/** @type {Map<string, { until: number, html: string | undefined }>} */
+/** @type {Map<string, { until: number, html: string | undefined, saved: string | undefined }>} */
 const known = new Map();
 
 /** @param {string} url */
@@ -36,13 +36,19 @@ export const fragment = async (service, siteId, store) => {
     return entry.html;
   }
   let html = await load(url);
+  let saved = entry?.saved;
   if (html === undefined) {
     html = entry?.html ?? (await store?.get(url));
-  } else if (html !== entry?.html) {
-    await store?.put(url, html);
+  } else if (store && html !== saved) {
+    try {
+      await store.put(url, html);
+      saved = html;
+    } catch {
+      // The page matters more than the copy. The next refresh tries again.
+    }
   }
   // Failures are remembered too, so an outage slows one request in 30 seconds, not every one.
-  known.set(url, { until: Date.now() + FRESH_MS, html });
+  known.set(url, { until: Date.now() + FRESH_MS, html, saved });
   return html;
 };
 
@@ -88,7 +94,9 @@ const durableStore = (namespace) => {
   return {
     get: (/** @type {string} */ url) => call(url),
     put: async (/** @type {string} */ url, /** @type {string} */ html) => {
-      await call(url, { method: "PUT", body: html });
+      if ((await call(url, { method: "PUT", body: html })) === undefined) {
+        throw new Error("The last known Fragment was not saved.");
+      }
     },
   };
 };

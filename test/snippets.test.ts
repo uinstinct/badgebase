@@ -221,6 +221,12 @@ describe("hostile input", () => {
 });
 
 describe("a paste over 1 MB", () => {
+  it("is not looked at without the Write Key", async () => {
+    const { id } = await newSite();
+    const response = await send("wrong", "POST", `/sites/${id}/badges`, { snippets: "x".repeat(1_048_577) });
+    expect(response.status).toBe(401);
+  });
+
   it("is refused with a reason", async () => {
     const { id, writeKey, fragment } = await newSite();
     // Two bytes a character: the limit counts bytes.
@@ -235,5 +241,58 @@ describe("a paste over 1 MB", () => {
     const { add } = await newSite();
     const { added } = await add(good + " ".repeat(1_048_576 - good.length));
     expect(added).toHaveLength(1);
+  });
+});
+
+describe("attributes that libraries act on", () => {
+  it("are dropped, and markers stay", async () => {
+    const { add } = await newSite();
+    const libraries = [
+      "ajax",
+      "toggle",
+      "target",
+      "dismiss",
+      "ic-get-from",
+      "up-target",
+      "mdb-toggle",
+      "uk-toggle",
+      "te-toggle",
+      "hs-overlay",
+      "src",
+      "srcset",
+      "lazy-src",
+      "original",
+    ].map((name) => `data-${name}="x"`);
+    const markers = ["id", "featured", "theme", "source", "upvotes", "product-id"].map((name) => `data-${name}`);
+    const attributes = [...libraries, ...markers].join(" ");
+    const { added } = await add(`<a href="${href}" ${attributes}><img src="${src}" ${attributes}></a>`);
+    const names = (kept: Record<string, string> = {}) => Object.keys(kept).filter((name) => name.startsWith("data-"));
+    expect(names(added[0]?.link)).toEqual(markers);
+    expect(names(added[0]?.image)).toEqual(markers);
+  });
+});
+
+describe("Markdown pasted beside a Snippet", () => {
+  it.each([
+    `[![Featured](${src})](${href})`,
+    `![Featured](${src})`,
+    `[Featured on Platform](${href})`,
+  ])("is reported: %s", async (markdown) => {
+    const { add } = await newSite();
+    const { added, rejected } = await add(`${good}\n\n${markdown}`);
+    expect(added).toHaveLength(1);
+    expect(rejected).toEqual([{ snippet: markdown, reason: expect.stringContaining("Markdown") }]);
+  });
+});
+
+describe("a linked image in a div", () => {
+  it.each([
+    `<a href="${href}"><div><img src="${src}"></a></div>`,
+    `<a href="${href}">\n<div class="x"><img src="${src}"></a>`,
+  ])("is added, and not also rejected: %s", async (snippet) => {
+    const { add } = await newSite();
+    const { added, rejected } = await add(snippet);
+    expect(added).toHaveLength(1);
+    expect(rejected).toEqual([]);
   });
 });

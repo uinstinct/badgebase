@@ -1,7 +1,8 @@
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { createTestHarness } from "wrangler";
+import { fragment } from "../includes/badgebase.js";
 import { createService } from "./service.ts";
 
 // What the Includes do when Badgebase fails in ways a deployed service can't be made to. See e2e.test.ts.
@@ -72,4 +73,33 @@ describe("when Badgebase is slow", () => {
 
   // The service never answers, so any response at all means the include gave up.
   it("serves the page with the fallback anyway", expectFallback);
+});
+
+describe("when the last known Fragment can't be saved", () => {
+  const badgebase = createServer((_, response) => response.end("<ul></ul>"));
+  afterAll(() => {
+    vi.useRealTimers();
+    badgebase.close();
+  });
+
+  it("is saved at a later refresh", async () => {
+    const url = await listenLocally(badgebase);
+    const saved: Array<string> = [];
+    let full = true;
+    const store = {
+      get: async () => saved.at(-1),
+      put: async (_: string, html: string) => {
+        if (full) {
+          throw new Error("Storage is full");
+        }
+        saved.push(html);
+      },
+    };
+    vi.useFakeTimers({ toFake: ["Date"] });
+    expect(await fragment(url, id, store)).toBe("<ul></ul>");
+    full = false;
+    vi.advanceTimersByTime(31_000);
+    await fragment(url, id, store);
+    expect(saved).toEqual(["<ul></ul>"]);
+  });
 });

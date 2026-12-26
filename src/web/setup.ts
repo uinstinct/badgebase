@@ -28,7 +28,7 @@ const edgeConfig = (service: string) => `{
 
 const serverCode = (service: string, siteId: string) => `import { fragment } from "./badgebase.js";
 
-const badges = (await fragment("${service}", "${siteId}")) ?? "";
+const badges = (await fragment("${service}", "${siteId}")) ?? "your fallback Badges";
 // In your homepage template, unescaped:
 const placeholder = \`<div data-badgebase="${siteId}">\${badges}</div>\`;`;
 

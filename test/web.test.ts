@@ -125,6 +125,8 @@ describe("creating a Site", () => {
     const { html } = await page.get("/");
     expect(html).toContain(`&lt;div data-badgebase=&quot;${id}&quot;&gt;&lt;/div&gt;`);
     expect(html).toContain(`fragment(&quot;${origin}&quot;, &quot;${id}&quot;)`);
+    // What the Server Include can't get must leave the Owner's fallback Badges, not an empty Placeholder.
+    expect(html).toContain("?? &quot;your fallback Badges&quot;;");
     expect(html).toContain(`&lt;script src=&quot;${origin}/script.js&quot; defer&gt;&lt;/script&gt;`);
     expect(html).not.toContain("data-service");
     expect(html).toContain('href="/badgebase.js" download');
