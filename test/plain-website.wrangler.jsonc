@@ -1,0 +1,6 @@
+// The test site's pages with no include, as a browser saw the website before the Owner added one.
+{
+  "name": "plain-website",
+  "compatibility_date": "2026-12-17",
+  "assets": { "directory": "../test-site/public" }
+}

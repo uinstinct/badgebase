@@ -11,7 +11,10 @@
     "allowImportingTsExtensions": true,
     "verbatimModuleSyntax": true,
     "noEmit": true,
+    "allowJs": true,
+    "checkJs": true,
     "skipLibCheck": true
   },
-  "include": ["worker-configuration.d.ts", "src", "includes", "test"]
+  "include": ["worker-configuration.d.ts", "src", "includes", "test-site", "test"],
+  "exclude": ["includes/script.js", "test-site/public"]
 }
