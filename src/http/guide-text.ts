@@ -26,7 +26,8 @@ Bodies are JSON, with Content-Type: application/json.
     {"snippets": "<a href=\\"https://example.com/p\\"><img src=\\"https://example.com/badge.svg\\" alt=\\"Featured\\"></a>"}
 
 Paste Snippets exactly as given, many at once if you like, up to 1 MB. A Badge is a link containing an image.
-Addresses must be absolute HTTPS. Scripts, event handlers and styles are removed. The answer lists what was
+Addresses must be absolute HTTPS. Scripts, event handlers and styles are removed;
+target="_blank" and loading="lazy" are kept if the Snippet has them. The answer lists what was
 "added", "unchanged" (already there, so retrying is safe) and "rejected", with a reason for each.
 A new Badge is live without approval, normally within about 30 seconds.
 
