@@ -1,0 +1,92 @@
+# Started by hand. Deploys Badgebase to a real Cloudflare account, checks what the local runtime can't, and
+# deletes what it deployed. The README lists the secrets. Answers appear in the run's summary.
+name: Live check
+on: workflow_dispatch
+permissions:
+  contents: read
+concurrency:
+  group: live-check
+jobs:
+  live:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    env:
+      LIVE_DOMAIN: badges.launchchecked.com
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      CLOUDFLARE_ZONE_ID: ${{ secrets.CLOUDFLARE_ZONE_ID }}
+      WRANGLER_HIDE_BANNER: "true"
+      WRANGLER_SEND_METRICS: "false"
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - name: Check the secrets are there
+        env:
+          CLOUDFLARE_PURGE_TOKEN: ${{ secrets.CLOUDFLARE_PURGE_TOKEN }}
+        run: |
+          for name in CLOUDFLARE_API_TOKEN CLOUDFLARE_ACCOUNT_ID CLOUDFLARE_ZONE_ID CLOUDFLARE_PURGE_TOKEN; do
+            if [ -z "${!name}" ]; then echo "::error::The $name secret is not set."; exit 1; fi
+          done
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+
+      - name: Delete leftovers of an earlier run
+        id: ready
+        # "Not there" isn't always a 404. A real leftover makes a later step fail, and the last step reports.
+        continue-on-error: true
+        run: node live/cleanup.ts
+
+      # Without a domain
+      - name: Deploy the service
+        id: service
+        run: node live/deploy.ts service
+      - name: Cache hits and changes (workers.dev)
+        if: ${{ !cancelled() && steps.service.outcome == 'success' }}
+        run: node live/check.ts cache
+      - name: Deploy the test site
+        id: site
+        if: ${{ !cancelled() && steps.service.outcome == 'success' }}
+        run: node live/deploy.ts site
+      - name: Test site reads the service over workers.dev
+        if: ${{ !cancelled() && steps.site.outcome == 'success' }}
+        run: node live/check.ts same-account
+      # Ends by deleting the service, to see the last known Badges survive.
+      - name: End-to-end tests (workers.dev)
+        id: e2e
+        if: ${{ !cancelled() && steps.site.outcome == 'success' }}
+        env:
+          E2E_STOP_COMMAND: node live/deploy.ts stop
+        run: npx vitest run test/e2e.test.ts
+      - name: Note an unanswered question
+        if: ${{ !cancelled() && steps.e2e.outcome != 'success' }}
+        run: |
+          echo "**Durable Object and stopped service:** check the deploy and end-to-end steps; if no answer is above, it is NOT SETTLED." >> "$GITHUB_STEP_SUMMARY"
+
+      # With a domain
+      - name: Set up the domain
+        id: domain
+        if: ${{ !cancelled() && steps.service.outcome == 'success' }}
+        env:
+          CLOUDFLARE_PURGE_TOKEN: ${{ secrets.CLOUDFLARE_PURGE_TOKEN }}
+        run: node live/deploy.ts domain
+      # First, while nothing else reads the bucket.
+      - name: Cache hits are not billed as R2 reads
+        if: ${{ !cancelled() && steps.domain.outcome == 'success' }}
+        run: node live/check.ts billing
+      - name: Cache hits, changes and Origin (domain)
+        if: ${{ !cancelled() && steps.domain.outcome == 'success' }}
+        run: node live/check.ts domain
+      - name: Deploy the test site against the domain
+        id: domain-site
+        if: ${{ !cancelled() && steps.domain.outcome == 'success' }}
+        run: node live/deploy.ts site
+      - name: End-to-end tests (domain)
+        if: ${{ !cancelled() && steps.domain-site.outcome == 'success' }}
+        run: npx vitest run test/e2e.test.ts
+
+      - name: Delete everything that was deployed
+        if: ${{ always() && steps.ready.outcome != 'skipped' }}
+        run: node live/cleanup.ts

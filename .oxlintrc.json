@@ -1,0 +1,4 @@
+{
+  "extends": ["./node_modules/@interfere/landmines/configs/recommended.json"],
+  "ignorePatterns": ["public/htmx.min.js", "worker-configuration.d.ts", ".agents/**", ".claude/**"]
+}
