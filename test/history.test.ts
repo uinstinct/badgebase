@@ -121,15 +121,21 @@ describe("undo and redo", () => {
     }
   });
 
-  it("goes back 50 changes and no further", async () => {
-    const badges = Array.from({ length: 52 }, (_, index) => `n${index}`);
-    const { call, state, shown } = await siteWith(...badges);
-    for (let undone = 0; undone < 50; undone++) {
-      expect((await call("POST", "/undo")).status).toBe(200);
-    }
-    expect(await state()).toMatchObject({ canUndo: false, canRedo: true });
-    expect((await call("POST", "/undo")).status).toBe(409);
-    expect(await shown()).toEqual(["n0", "n1"]);
+  describe("after more than 50 changes", () => {
+    let site: Awaited<ReturnType<typeof siteWith>>;
+    // Over 100 writes, one after another, so they are made here.
+    beforeAll(async () => {
+      site = await siteWith(...Array.from({ length: 52 }, (_, index) => `n${index}`));
+      for (let undone = 0; undone < 50; undone++) {
+        expect((await site.call("POST", "/undo")).status).toBe(200);
+      }
+    }, 30_000);
+
+    it("goes back 50 and no further", async () => {
+      expect(await site.state()).toMatchObject({ canUndo: false, canRedo: true });
+      expect((await site.call("POST", "/undo")).status).toBe(409);
+      expect(await site.shown()).toEqual(["n0", "n1"]);
+    });
   });
 });
 

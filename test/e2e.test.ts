@@ -68,6 +68,8 @@ const served = (name: string) =>
 
 /** Presses Tab until `target` has focus, as someone without a mouse would. */
 const tabTo = async (target: Locator) => {
+  // Nothing can be focused while a change is being saved.
+  await owner.locator(".htmx-request").waitFor({ state: "detached" });
   await target.waitFor();
   for (let presses = 0; presses < 100; presses += 1) {
     if (await target.evaluate((element) => element === element.ownerDocument.activeElement)) {
@@ -171,6 +173,30 @@ describe("the undo and redo buttons", () => {
   it("take the last Badge off the homepage and put it back", () => {
     expect(undone).toContain(address(first));
     expect(redone).toContain(address(first));
+  });
+});
+
+describe("while a change is being saved", () => {
+  const usePreset = () => button("Use this Preset");
+  let during: boolean;
+  beforeAll(async () => {
+    const saving = Promise.withResolvers<void>();
+    await owner.route("**/web/undo", async (route) => {
+      await saving.promise;
+      await route.continue();
+    });
+    await activate(button("Undo"));
+    await owner.locator(".htmx-request").waitFor({ state: "attached" });
+    during = await usePreset().isEnabled();
+    saving.resolve();
+    await activate(button("Redo"));
+    await owner.unroute("**/web/undo");
+  }, slow);
+
+  it("nothing else can be pressed, so no action is lost", async () => {
+    expect(during).toBe(false);
+    await owner.locator(".htmx-request").waitFor({ state: "detached" });
+    expect(await usePreset().isEnabled()).toBe(true);
   });
 });
 

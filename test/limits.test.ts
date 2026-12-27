@@ -6,14 +6,22 @@ const { server, start, createSite, send } = createService();
 beforeAll(start);
 afterAll(() => server.close());
 
-/** Makes this many calls at once and returns a refused one. Over twice the limit must break it in some minute. */
+/**
+ * Makes this many calls at once and returns a refused one. Over twice the limit must break it in some minute.
+ * Bodies are read straight away, because Node can discard an unread one while the others are still arriving.
+ */
 const refusedOf = async (times: number, call: () => ReturnType<typeof server.fetch>) => {
-  const responses = await Promise.all(Array.from({ length: times }, call));
-  const refused = responses.find(({ status }) => status === 429);
+  const answers = await Promise.all(
+    Array.from({ length: times }, async () => {
+      const response = await call();
+      return { status: response.status, headers: response.headers, body: await response.text() };
+    }),
+  );
+  const refused = answers.find(({ status }) => status === 429);
   if (!refused) {
     throw new Error(`${times} calls and none refused`);
   }
-  return refused;
+  return { headers: refused.headers, body: JSON.parse(refused.body) as unknown };
 };
 
 const createFrom = (address: string) =>
@@ -24,7 +32,7 @@ describe("Site creation", () => {
     const refused = await refusedOf(21, () => createFrom("192.0.2.1"));
     expect(refused.headers.get("retry-after")).toBe("60");
     expect(refused.headers.get("cache-control")).toBe("no-store");
-    expect(await refused.json()).toEqual({
+    expect(refused.body).toEqual({
       _tag: "TooManyRequests",
       message: expect.stringContaining("Wait a minute"),
     });
@@ -41,7 +49,7 @@ describe("writes", () => {
     const refused = await refusedOf(121, () =>
       send(busy.writeKey, "DELETE", `/sites/${busy.id}/badges/nope`),
     );
-    expect(await refused.json()).toMatchObject({ message: expect.stringContaining("Wait a minute") });
+    expect(refused.body).toMatchObject({ message: expect.stringContaining("Wait a minute") });
 
     const writes = [
       ["POST", "badges", { snippets: '<a href="https://a.example/"><img src="https://a.example/b"></a>' }],
