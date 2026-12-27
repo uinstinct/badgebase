@@ -95,7 +95,7 @@ Repository secrets:
 | `CLOUDFLARE_ZONE_ID`     | The zone of the test domain                                            |
 | `CLOUDFLARE_PURGE_TOKEN` | A second token with only Zone > Cache Purge on that zone               |
 
-Permissions of `CLOUDFLARE_API_TOKEN` (not yet tried; add what a failing step asks for):
+Permissions of `CLOUDFLARE_API_TOKEN`:
 
 - Account: Workers Scripts Edit, D1 Edit, Workers R2 Storage Edit, Account Analytics Read, Account Rulesets Edit,
   Account Filter Lists Edit

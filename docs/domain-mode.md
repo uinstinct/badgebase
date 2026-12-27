@@ -38,7 +38,7 @@ _Rules > Transform Rules > Modify Request Header._
 
 Cloudflare [keeps a separate cached copy for each `Origin`](https://developers.cloudflare.com/cache/how-to/cache-keys/), and purging an address removes only the copy for requests without one. Without this rule, the Script Include could show old Badges for up to an hour.
 
-Cloudflare's docs say that removing some browser-controlled headers is [not allowed](https://developers.cloudflare.com/rules/transform/request-header-modification/#important-remarks), and do not say whether `Origin` is one. If the dashboard refuses this rule, or the check in step 3 fails, add this second Cache Rule **after** the one above instead:
+Cloudflare's docs say that removing some browser-controlled headers is [not allowed](https://developers.cloudflare.com/rules/transform/request-header-modification/#important-remarks), and do not say whether `Origin` is one. The live check found on 27 December 2026 that it is allowed and works, and that without it the old copy stays. If the dashboard ever refuses this rule, or the check in step 3 fails, add this second Cache Rule **after** the one above instead:
 
 | Setting           | Value                                                                                    |
 | ----------------- | ---------------------------------------------------------------------------------------- |
