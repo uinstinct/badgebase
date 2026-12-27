@@ -2,7 +2,7 @@ import { cache, env } from "cloudflare:workers";
 import { Effect, Layer, Schedule } from "effect";
 import { FragmentPublisher } from "../fragment-publisher.ts";
 
-// Domain mode, switched on by configuration alone (docs/domain-mode.md). wrangler.jsonc has none of these,
+// Domain mode, switched on by configuration alone (docs/domain-mode.md). cloudflare.config.ts has none of these,
 // so the generated types don't either.
 declare global {
   namespace Cloudflare {

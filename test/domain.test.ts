@@ -1,10 +1,10 @@
 import { setTimeout } from "node:timers/promises";
 import { HttpResponse, http } from "msw";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
-import { domainVars, purgeFailure as failure, interceptPurges, purgeApi } from "./cdn.ts";
+import { domainConfig, domainVars, purgeFailure as failure, interceptPurges, purgeApi } from "./cdn.ts";
 import { createService, snippet } from "./service.ts";
 
-const { server, start, createSite, send } = createService(domainVars, "test/wrangler.domain.jsonc");
+const { server, start, createSite, send } = createService(domainVars, domainConfig);
 const { network, purged } = interceptPurges();
 
 let origin = "";

@@ -63,21 +63,22 @@ Create a token with only the **Zone > Cache Purge** permission, limited to this 
 
 ## 2. Configure the Worker
 
-Add to `wrangler.jsonc`, with your own bucket name, domain and [zone ID](https://developers.cloudflare.com/fundamentals/account/find-account-and-zone-ids/):
+Add to `env` in `cloudflare.config.ts`, with your own bucket name, domain and [zone ID](https://developers.cloudflare.com/fundamentals/account/find-account-and-zone-ids/):
 
-```jsonc
-"r2_buckets": [{ "binding": "FRAGMENTS", "bucket_name": "badgebase-fragments" }],
-"vars": { "FRAGMENTS_URL": "https://badges.example.com", "ZONE_ID": "<zone ID>" },
+```ts
+FRAGMENTS: bindings.r2({ name: "badgebase-fragments" }),
+FRAGMENTS_URL: bindings.text("https://badges.example.com"),
+ZONE_ID: bindings.text("<zone ID>"),
 ```
 
 Then deploy and store the token:
 
 ```sh
-npx wrangler deploy
-npx wrangler secret put PURGE_TOKEN
+npx cf deploy
+npx cf workers secrets update PURGE_TOKEN --worker badgebase
 ```
 
-Sites created before this are put in the bucket for you: the Cron Trigger in `wrangler.jsonc` publishes up to 8 a minute, and no Write Key is needed. Until then they report `"published": false`. Wait for a Site to report `true` before pointing its website at the domain.
+Sites created before this are put in the bucket for you: the Cron Trigger in `cloudflare.config.ts` publishes up to 8 a minute, and no Write Key is needed. Until then they report `"published": false`. Wait for a Site to report `true` before pointing its website at the domain.
 
 The same trigger retries any Site whose publishing failed. It counts towards your account's [Cron Trigger limit](https://developers.cloudflare.com/workers/platform/limits/).
 

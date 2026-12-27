@@ -7,9 +7,12 @@
   },
   "scripts": {
     "lint": "biome check . && landmines check",
-    "typecheck": "wrangler types && tsc --noEmit",
-    "types": "wrangler types",
-    "test": "vitest run"
+    "typecheck": "cf workers types && tsc --noEmit",
+    "types": "cf workers types",
+    "test": "vitest run",
+    "deploy": "cf deploy",
+    "dev": "cf dev",
+    "build": "cf build"
   },
   "dependencies": {
     "effect": "4.2.2",
@@ -17,8 +20,10 @@
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.12",
+    "@cloudflare/config": "1.3.1",
     "@types/node": "24.19.5",
     "biome-plugin-landmines": "0.2.1",
+    "cf": "1.4.0",
     "htmx.org": "2.0.11",
     "msw": "3.0.13",
     "playwright": "1.66.1",

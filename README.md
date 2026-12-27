@@ -15,15 +15,15 @@ You need a Cloudflare account (the free plan) and Node 22.19 or newer.
 ```sh
 git clone https://github.com/uinstinct/badgebase.git && cd badgebase
 npm ci
-npx wrangler login
-npx wrangler d1 create badgebase
+npx cf auth login
+npx cf d1 create --name badgebase
 ```
 
-Put the `database_id` it prints into [wrangler.jsonc](wrangler.jsonc), in place of the zeros. Then:
+Put the `uuid` it prints into [cloudflare.config.ts](cloudflare.config.ts), as the `id` of `DB`. Then:
 
 ```sh
-npx wrangler d1 migrations apply DB --remote
-npx wrangler deploy
+npx cf d1 migrations apply <database ID>
+npx cf deploy
 ```
 
 Your service is at the `workers.dev` address the deploy prints. Every Fragment read counts towards
@@ -71,8 +71,8 @@ intercepted. [test-site](test-site) is a website of our own that uses the Includ
 To run the service locally:
 
 ```sh
-npx wrangler d1 migrations apply DB --local
-npx wrangler dev
+npx cf d1 migrations apply <the id in cloudflare.config.ts> --local
+npx cf dev
 ```
 
 ## Live check

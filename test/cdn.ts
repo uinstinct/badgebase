@@ -8,6 +8,9 @@ export const domainVars = {
   PURGE_TOKEN: "token",
 };
 
+/** What an operator adds to the configuration for a domain, see docs/domain-mode.md. */
+export const domainConfig = { r2_buckets: [{ binding: "FRAGMENTS", bucket_name: "badgebase-fragments" }] };
+
 export const purgeApi = "https://api.cloudflare.com/client/v4/zones/zone/purge_cache";
 export const purgeFailure = () => HttpResponse.json({ success: false }, { status: 500 });
 

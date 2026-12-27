@@ -8,7 +8,7 @@
  */
 import { writeFileSync } from "node:fs";
 import { setTimeout as sleep } from "node:timers/promises";
-import { experimental_readRawConfig as readRawConfig } from "wrangler";
+import { readServiceConfig } from "../wrangler-config.ts";
 import {
   account,
   answers,
@@ -25,9 +25,9 @@ import {
 } from "./cloudflare.ts";
 import { addCacheRule, addResponseHeaderRule } from "./rules.ts";
 
-/** wrangler.jsonc under the live check's names. */
-const writeConfig = (extra: Record<string, unknown> = {}) => {
-  const { rawConfig: config } = readRawConfig({ config: "wrangler.jsonc" });
+/** The service's configuration under the live check's names. */
+const writeConfig = async (extra: Record<string, unknown> = {}) => {
+  const config = await readServiceConfig();
   writeFileSync(
     configFile,
     JSON.stringify({
@@ -74,7 +74,7 @@ const steps: Record<string, () => Promise<void>> = {
       E2E_SITE_URL: `https://${siteName}.${subdomain}.workers.dev`,
       LIVE_FRAGMENTS: service,
     });
-    writeConfig();
+    await writeConfig();
     wrangler(["d1", "migrations", "apply", "DB", "--remote", "--config", configFile]);
     deployService();
     await answers(`${service}/llms.txt`);
@@ -120,7 +120,7 @@ const steps: Record<string, () => Promise<void>> = {
       enabled: true,
     });
     exportEnv({ LIVE_FRAGMENTS: domain() });
-    writeConfig({
+    await writeConfig({
       r2_buckets: [{ binding: "FRAGMENTS", bucket_name: bucket }],
       vars: { FRAGMENTS_URL: domain(), ZONE_ID: need("CLOUDFLARE_ZONE_ID") },
     });
