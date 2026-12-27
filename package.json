@@ -6,7 +6,7 @@
     "node": ">=22.19.0"
   },
   "scripts": {
-    "lint": "biome check . && oxlint --deny-warnings",
+    "lint": "biome check . && landmines check",
     "typecheck": "wrangler types && tsc --noEmit",
     "types": "wrangler types",
     "test": "vitest run"
@@ -17,11 +17,10 @@
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.12",
-    "@interfere/landmines": "0.5.0",
     "@types/node": "24.19.5",
+    "biome-plugin-landmines": "0.2.1",
     "htmx.org": "2.0.11",
     "msw": "3.0.13",
-    "oxlint": "1.99.0",
     "playwright": "1.66.1",
     "typescript": "7.1.2",
     "vitest": "5.1.2",

@@ -38,7 +38,7 @@ export const fragmentsUrl = () => env.FRAGMENTS_URL?.replace(/\/+$/, "") || unde
 const storeNewest = async (bucket: R2Bucket, key: string, fragment: string, revision: number) => {
   for (let tries = 0; tries < 10; tries += 1) {
     const current = await bucket.head(key);
-    if (current && Number(current.customMetadata?.["revision"] ?? -1) >= revision) {
+    if (current && Number(current.customMetadata?.revision ?? -1) >= revision) {
       return;
     }
     const written = await bucket.put(key, fragment, {

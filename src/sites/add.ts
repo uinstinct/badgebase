@@ -7,7 +7,7 @@ import { PasteTooLarge } from "./errors.ts";
 
 const pasteLimit = 1_048_576;
 
-const addresses = ({ link, image }: NewBadge) => JSON.stringify([link["href"], image["src"]]);
+const addresses = ({ link, image }: NewBadge) => JSON.stringify([link.href, image.src]);
 
 export const addSnippets = (key: SiteKey, paste: string) =>
   Effect.gen(function* () {

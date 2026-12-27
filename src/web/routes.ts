@@ -141,7 +141,7 @@ export const webRoutes = (fragmentsUrl: () => string | undefined) =>
         router.add("POST", path, (request) =>
           Effect.gen(function* () {
             const web = yield* webRequest;
-            if (request.headers["origin"] !== new URL(web.url).origin) {
+            if (request.headers.origin !== new URL(web.url).origin) {
               return HttpServerResponse.text("This form was not sent from Badgebase's own page.", {
                 status: 403,
               });
@@ -310,7 +310,7 @@ export const webRoutes = (fragmentsUrl: () => string | undefined) =>
 
       yield* action("/web/badges/:badgeId/move", MoveForm, ({ key, form, params, before }) => {
         const ids = before.badges.map((badge) => badge.id);
-        const from = ids.indexOf(params["badgeId"] ?? "");
+        const from = ids.indexOf(params.badgeId ?? "");
         const up = form.direction === "up";
         const to = from + (up ? -1 : 1);
         const badge = before.badges[from];
@@ -337,9 +337,9 @@ export const webRoutes = (fragmentsUrl: () => string | undefined) =>
       });
 
       yield* action("/web/badges/:badgeId/remove", PlainForm, ({ key, params, before }) => {
-        const at = before.badges.findIndex((badge) => badge.id === params["badgeId"]);
+        const at = before.badges.findIndex((badge) => badge.id === params.badgeId);
         const badge = before.badges[at];
-        return removeBadge(key, params["badgeId"] ?? "").pipe(
+        return removeBadge(key, params.badgeId ?? "").pipe(
           Effect.map((site) => {
             const neighbour = site.badges[Math.min(at, site.badges.length - 1)];
             return {

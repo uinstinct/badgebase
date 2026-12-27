@@ -61,9 +61,9 @@ const toBadge = (link: Element): NewBadge | string => {
     image: keep(image, ["src", "srcset", "alt", "width", "height"]),
   };
   // Browsers ignore space around an address.
-  const href = kept.link["href"]?.trim() ?? "";
-  const src = kept.image["src"]?.trim() ?? "";
-  const variants = Array.from((kept.image["srcset"] ?? "").matchAll(srcsetCandidate), ([, url]) => url ?? "");
+  const href = kept.link.href?.trim() ?? "";
+  const src = kept.image.src?.trim() ?? "";
+  const variants = Array.from((kept.image.srcset ?? "").matchAll(srcsetCandidate), ([, url]) => url ?? "");
   if (!isHttps(href)) {
     return "The link address must be a full https:// address.";
   }
