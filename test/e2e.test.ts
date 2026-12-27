@@ -68,6 +68,8 @@ const served = (name: string) =>
 
 /** Presses Tab until `target` has focus, as someone without a mouse would. */
 const tabTo = async (target: Locator) => {
+  // Nothing can be focused while a change is being saved.
+  await owner.locator(".htmx-request").waitFor({ state: "detached" });
   await target.waitFor();
   for (let presses = 0; presses < 100; presses += 1) {
     if (await target.evaluate((element) => element === element.ownerDocument.activeElement)) {
@@ -137,18 +139,22 @@ describe("adding a Badge through the web page, by keyboard", () => {
 });
 
 describe("a returning visitor, who kept the page from before the Include", () => {
+  let etag: string | null;
   let revalidated: number;
   let seen: { status: number; headers: Headers; html: string };
   beforeAll(async () => {
     // `/plain` is the homepage without the Include, so it has the ETag an earlier visit left behind.
-    const etag = (await visit("/plain")).headers.get("etag") ?? "";
-    revalidated = (await visit("/plain", { "if-none-match": etag })).status;
+    // Cloudflare's network drops the ETag from HTML on workers.dev, so there a made-up one stands in for it.
+    etag = (await visit("/plain")).headers.get("etag");
+    const kept = etag ?? '"from-an-earlier-visit"';
+    revalidated = (await visit("/plain", { "if-none-match": kept })).status;
     await addByKeyboard(second);
-    seen = await homepage((html) => expect(html).toContain(address(second)), { "if-none-match": etag });
+    seen = await homepage((html) => expect(html).toContain(address(second)), { "if-none-match": kept });
   }, slow);
 
   it("gets the whole page with the new Badge", () => {
-    expect(revalidated).toBe(304);
+    // Locally the ETag must be there and must work, or this would prove nothing.
+    expect(revalidated).toBe(etag || !deployed ? 304 : 200);
     expect(seen.status).toBe(200);
     expect(seen.headers.get("etag")).toBeNull();
   });
@@ -167,6 +173,30 @@ describe("the undo and redo buttons", () => {
   it("take the last Badge off the homepage and put it back", () => {
     expect(undone).toContain(address(first));
     expect(redone).toContain(address(first));
+  });
+});
+
+describe("while a change is being saved", () => {
+  const usePreset = () => button("Use this Preset");
+  let during: boolean;
+  beforeAll(async () => {
+    const saving = Promise.withResolvers<void>();
+    await owner.route("**/web/undo", async (route) => {
+      await saving.promise;
+      await route.continue();
+    });
+    await activate(button("Undo"));
+    await owner.locator(".htmx-request").waitFor({ state: "attached" });
+    during = await usePreset().isEnabled();
+    saving.resolve();
+    await activate(button("Redo"));
+    await owner.unroute("**/web/undo");
+  }, slow);
+
+  it("nothing else can be pressed, so no action is lost", async () => {
+    expect(during).toBe(false);
+    await owner.locator(".htmx-request").waitFor({ state: "detached" });
+    expect(await usePreset().isEnabled()).toBe(true);
   });
 });
 

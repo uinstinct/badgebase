@@ -80,8 +80,11 @@ npx wrangler dev
 Local tests can't show how Cloudflare caches and bills, so the **Live check** workflow
 ([live-check.yml](.github/workflows/live-check.yml)), started by hand from the Actions tab, deploys to a real
 account, runs the end-to-end tests there, answers its questions in the run's summary and deletes what it
-deployed. It takes a while, mostly waiting for R2's analytics. If it finds that cache hits are billed as R2
-reads, it fails: tell the maintainer before relying on a domain.
+deployed. It takes about 12 minutes.
+
+Tick the **billing** box to also check that cache hits are not billed as R2 reads. That adds 25 to 45 minutes of
+waiting for R2's analytics. It passed twice on 27 December 2026, so it is off by default. If it ever fails, tell
+the maintainer before relying on a domain.
 
 It uses `badges.launchchecked.com` (change `LIVE_DOMAIN` for your own), which must have no DNS record, and
 resources named `badgebase-live-check*`. Its zone rules apply to that hostname only.
@@ -95,7 +98,7 @@ Repository secrets:
 | `CLOUDFLARE_ZONE_ID`     | The zone of the test domain                                            |
 | `CLOUDFLARE_PURGE_TOKEN` | A second token with only Zone > Cache Purge on that zone               |
 
-Permissions of `CLOUDFLARE_API_TOKEN` (not yet tried; add what a failing step asks for):
+Permissions of `CLOUDFLARE_API_TOKEN`:
 
 - Account: Workers Scripts Edit, D1 Edit, Workers R2 Storage Edit, Account Analytics Read, Account Rulesets Edit,
   Account Filter Lists Edit

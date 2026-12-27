@@ -85,8 +85,22 @@ export const until = async <T>(
   throw new Error(`Gave up after ${seconds} seconds waiting for ${what}.`);
 };
 
-export const answers = (url: string) =>
-  until(`${url} to answer`, async () => ((await fetch(url)).ok ? true : undefined), { seconds: 180 });
+/** A new Worker reaches some of Cloudflare's machines before others, so one good answer is not enough. */
+export const answers = async (url: string) => {
+  let inARow = 0;
+  await until(
+    `${url} to answer steadily`,
+    async () => {
+      const ok = await fetch(url).then(
+        (response) => response.ok,
+        () => false,
+      );
+      inARow = ok ? inARow + 1 : 0;
+      return inARow >= 10 ? true : undefined;
+    },
+    { seconds: 180, every: 1 },
+  );
+};
 
 export const snippet = (name: string) =>
   `<a href="https://${name}.example/p"><img src="https://${name}.example/badge.svg" alt="${name}"></a>`;

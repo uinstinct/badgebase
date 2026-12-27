@@ -14,9 +14,11 @@ export const presets: Record<Preset, { name: string; about: string }> = {
 };
 
 /** A form that htmx sends in the background, and that still works without it. */
+// While one change is being saved nothing else can be pressed, as the answer replaces the whole page and a
+// second action would be dropped without a word.
 const form = (action: string, siteId: string | undefined, content: Html, attributes = html``) => html`
 <form method="post" action="${action}" enctype="multipart/form-data" hx-post="${action}"
-  hx-encoding="multipart/form-data" hx-target="#app" hx-sync="#app:drop" ${attributes}>
+  hx-encoding="multipart/form-data" hx-target="#app" hx-sync="#app:drop" hx-disabled-elt="#app :enabled" ${attributes}>
   ${siteId !== undefined && html`<input type="hidden" name="site" value="${siteId}">`}
   ${content}
 </form>`;
@@ -131,7 +133,7 @@ const presetCard = (site: SiteState, focus: string) => html`
       ${Object.entries(presets).map(
         ([value, { name, about }]) => html`<label class="preset">
           <input type="radio" id="preset-${value}" name="preset" value="${value}" hx-get="/web/preview"
-            hx-target="#preview" hx-trigger="change" hx-sync="#preview:replace"
+            hx-target="#preview" hx-trigger="change" hx-sync="#preview:replace" hx-disabled-elt="unset"
             ${flag("checked", value === site.preset)} ${flag("autofocus", focus === `preset-${value}`)}>
           <span><strong>${name}</strong><small>${about}</small></span>
         </label>`,
