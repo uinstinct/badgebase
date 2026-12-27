@@ -137,18 +137,22 @@ describe("adding a Badge through the web page, by keyboard", () => {
 });
 
 describe("a returning visitor, who kept the page from before the Include", () => {
+  let etag: string | null;
   let revalidated: number;
   let seen: { status: number; headers: Headers; html: string };
   beforeAll(async () => {
     // `/plain` is the homepage without the Include, so it has the ETag an earlier visit left behind.
-    const etag = (await visit("/plain")).headers.get("etag") ?? "";
-    revalidated = (await visit("/plain", { "if-none-match": etag })).status;
+    // Cloudflare's network drops the ETag from HTML on workers.dev, so there a made-up one stands in for it.
+    etag = (await visit("/plain")).headers.get("etag");
+    const kept = etag ?? '"from-an-earlier-visit"';
+    revalidated = (await visit("/plain", { "if-none-match": kept })).status;
     await addByKeyboard(second);
-    seen = await homepage((html) => expect(html).toContain(address(second)), { "if-none-match": etag });
+    seen = await homepage((html) => expect(html).toContain(address(second)), { "if-none-match": kept });
   }, slow);
 
   it("gets the whole page with the new Badge", () => {
-    expect(revalidated).toBe(304);
+    // Locally the ETag must be there and must work, or this would prove nothing.
+    expect(revalidated).toBe(etag || !deployed ? 304 : 200);
     expect(seen.status).toBe(200);
     expect(seen.headers.get("etag")).toBeNull();
   });
