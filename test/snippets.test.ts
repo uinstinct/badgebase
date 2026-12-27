@@ -31,7 +31,7 @@ const src = "https://platform.example/badge.svg";
 const good = `<a href="${href}"><img src="${src}"></a>`;
 
 describe("a real Snippet", () => {
-  it("keeps addresses, rel, markers and image variants as given, and drops the rest", async () => {
+  it("keeps addresses, rel, target, loading, markers and image variants as given, and drops the rest", async () => {
     const { add } = await newSite();
     const { added, rejected } = await add(`
       <!-- Launch badge -->
@@ -49,6 +49,7 @@ describe("a real Snippet", () => {
         id: expect.any(String),
         link: {
           href: "HTTPS://Platform.example:443/p/me?utm=a%20b&ref=x#top",
+          target: "_blank",
           rel: "noopener dofollow",
           title: "Me on Platform",
           "data-id": "ab_1.2-c",
@@ -60,10 +61,25 @@ describe("a real Snippet", () => {
           width: "250",
           height: "54",
           srcset: "https://cdn.example/w_250,h_54/a.png 1x, https://cdn.example/w_500,h_108/a.png 2x",
+          loading: "lazy",
           "data-theme": "light",
         },
       },
     ]);
+  });
+
+  it("opens in a new tab and loads lazily on the website when it asked to", async () => {
+    const { add, fragment } = await newSite();
+    await add(`<a href="${href}" target="_blank"><img src="${src}" loading="lazy"></a>`);
+    expect(await fragment()).toContain(
+      `<a href="${href}" target="_blank"><img src="${src}" loading="lazy"></a>`,
+    );
+  });
+
+  it.each(["_top", "_parent", "_self", "frame", ""])("drops the target %j", async (target) => {
+    const { add } = await newSite();
+    const { added } = await add(`<a href="${href}" target="${target}"><img src="${src}" loading="x"></a>`);
+    expect(added.map(({ link, image }) => ({ link, image }))).toEqual([{ link: { href }, image: { src } }]);
   });
 
   it("never gains a rel", async () => {

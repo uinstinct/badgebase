@@ -39,10 +39,17 @@ const behaviour = [
 const dataName = new RegExp(`^data-(?!${behaviour})[a-z0-9_.-]+$`);
 const simpleToken = /^[A-Za-z0-9_.-]*$/;
 
+// Kept only with these values: any other target could replace the page around a framed website.
+const fixedValues: Record<string, RegExp> = { target: /^_blank$/i, loading: /^(?:lazy|eager)$/i };
+
 const keep = (element: Element, names: ReadonlyArray<string>) =>
   Object.fromEntries(
     element.attrs
-      .filter(({ name, value }) => names.includes(name) || (dataName.test(name) && simpleToken.test(value)))
+      .filter(({ name, value }) =>
+        names.includes(name)
+          ? (fixedValues[name]?.test(value) ?? true)
+          : dataName.test(name) && simpleToken.test(value),
+      )
       .map(({ name, value }) => [name, value]),
   );
 
@@ -57,8 +64,8 @@ const srcsetCandidate = /[\t\n\f\r ,]*([^\t\n\f\r ,](?:[^\t\n\f\r ]*[^\t\n\f\r ,
 const toBadge = (link: Element): NewBadge | string => {
   const image = firstImage(link) as Element;
   const kept = {
-    link: keep(link, ["href", "rel", "title"]),
-    image: keep(image, ["src", "srcset", "alt", "width", "height"]),
+    link: keep(link, ["href", "rel", "title", "target"]),
+    image: keep(image, ["src", "srcset", "alt", "width", "height", "loading"]),
   };
   // Browsers ignore space around an address.
   const href = kept.link["href"]?.trim() ?? "";
