@@ -1,7 +1,13 @@
 # Started by hand. Deploys Badgebase to a real Cloudflare account, checks what the local runtime can't, and
 # deletes what it deployed. The README lists the secrets. Answers appear in the run's summary.
 name: Live check
-on: workflow_dispatch
+on:
+  workflow_dispatch:
+    inputs:
+      billing:
+        description: Also check that cache hits are not billed as R2 reads (adds 25 to 45 minutes)
+        type: boolean
+        default: false
 permissions:
   contents: read
 concurrency:
@@ -74,7 +80,7 @@ jobs:
         run: node live/deploy.ts domain
       # First, while nothing else reads the bucket.
       - name: Cache hits are not billed as R2 reads
-        if: ${{ !cancelled() && steps.domain.outcome == 'success' }}
+        if: ${{ inputs.billing && !cancelled() && steps.domain.outcome == 'success' }}
         run: node live/check.ts billing
       - name: Cache hits, changes and Origin (domain)
         if: ${{ !cancelled() && steps.domain.outcome == 'success' }}
