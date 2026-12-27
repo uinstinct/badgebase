@@ -1,0 +1,11 @@
+{
+  "$schema": "../node_modules/wrangler/config-schema.json",
+  "name": "badgebase-test-site",
+  "main": "worker.js",
+  "compatibility_date": "2026-12-17",
+  "compatibility_flags": ["global_fetch_strictly_public"],
+  "assets": { "directory": "./public", "binding": "ASSETS", "run_worker_first": ["/", "/script", "/server"] },
+  "durable_objects": { "bindings": [{ "name": "LAST_KNOWN", "class_name": "LastKnownFragment" }] },
+  "migrations": [{ "tag": "badgebase-1", "new_sqlite_classes": ["LastKnownFragment"] }],
+  "vars": { "SERVICE_URL": "", "SITE_ID": "" }
+}
