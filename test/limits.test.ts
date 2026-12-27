@@ -6,15 +6,14 @@ const { server, start, createSite, send } = createService();
 beforeAll(start);
 afterAll(() => server.close());
 
-/** Up to 21 calls, stopping at the first refused. So many must put over 10 in one minute. */
-const untilRefused = async (times: number, call: () => Promise<{ status: number }>) => {
-  for (let made = 0; made < times; made++) {
-    const response = await call();
-    if (response.status === 429) {
-      return response as Awaited<ReturnType<typeof server.fetch>>;
-    }
+/** Makes this many calls at once and returns a refused one. Over twice the limit must break it in some minute. */
+const refusedOf = async (times: number, call: () => ReturnType<typeof server.fetch>) => {
+  const responses = await Promise.all(Array.from({ length: times }, call));
+  const refused = responses.find(({ status }) => status === 429);
+  if (!refused) {
+    throw new Error(`${times} calls and none refused`);
   }
-  throw new Error(`${times} calls and none refused`);
+  return refused;
 };
 
 const createFrom = (address: string) =>
@@ -22,7 +21,7 @@ const createFrom = (address: string) =>
 
 describe("Site creation", () => {
   it("is limited by IP address", async () => {
-    const refused = await untilRefused(21, () => createFrom("192.0.2.1"));
+    const refused = await refusedOf(21, () => createFrom("192.0.2.1"));
     expect(refused.headers.get("retry-after")).toBe("60");
     expect(refused.headers.get("cache-control")).toBe("no-store");
     expect(await refused.json()).toEqual({
@@ -38,7 +37,10 @@ describe("writes", () => {
     const busy = await createSite();
     const other = await createSite();
     const publish = (site: typeof busy) => send(site.writeKey, "POST", `/sites/${site.id}/publish`);
-    const refused = await untilRefused(121, () => publish(busy));
+    // Removing a Badge that isn't there is a write that saves nothing, so it is quick.
+    const refused = await refusedOf(121, () =>
+      send(busy.writeKey, "DELETE", `/sites/${busy.id}/badges/nope`),
+    );
     expect(await refused.json()).toMatchObject({ message: expect.stringContaining("Wait a minute") });
 
     const writes = [
@@ -61,9 +63,8 @@ describe("writes", () => {
 
   it("without the Write Key don't count against the Owner", async () => {
     const { id, writeKey } = await createSite();
-    for (let made = 0; made < 121; made++) {
-      expect((await send("wrong", "POST", `/sites/${id}/publish`)).status).toBe(401);
-    }
+    const attempts = Array.from({ length: 121 }, () => send("wrong", "POST", `/sites/${id}/publish`));
+    expect(new Set((await Promise.all(attempts)).map(({ status }) => status))).toEqual(new Set([401]));
     expect((await send(writeKey, "POST", `/sites/${id}/publish`)).status).toBe(200);
   });
 });
