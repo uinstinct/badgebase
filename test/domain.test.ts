@@ -80,14 +80,18 @@ describe("with a domain", () => {
     const read = await send(site.writeKey, "GET", `/sites/${site.id}`);
     expect(await read.json()).toMatchObject({ published: false, badges: [expect.anything()] });
 
-    const stillDown = await send(site.writeKey, "POST", `/sites/${site.id}/publish`);
-    expect(await stillDown.json()).toMatchObject({ published: false });
-
     network.resetHandlers();
     const again = await send(site.writeKey, "POST", `/sites/${site.id}/publish`);
     expect(await again.json()).toMatchObject({ published: true, badges: [expect.anything()] });
     const after = await send(site.writeKey, "GET", `/sites/${site.id}`);
     expect(await after.json()).toMatchObject({ published: true });
+  });
+
+  it("says so when publishing again fails too", async () => {
+    const site = await createSite();
+    network.use(http.post(purgeApi, failure));
+    const stillDown = await send(site.writeKey, "POST", `/sites/${site.id}/publish`);
+    expect(await stillDown.json()).toMatchObject({ published: false });
   });
 
   it("leaves the latest version live after simultaneous writes", async () => {
