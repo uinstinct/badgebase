@@ -6,8 +6,9 @@
  *   node live/deploy.ts stop      deletes the service and redeploys the test site
  *   node live/deploy.ts domain    the bucket, the domain and its rules, and the service using them
  */
-import { readFileSync, writeFileSync } from "node:fs";
+import { writeFileSync } from "node:fs";
 import { setTimeout as sleep } from "node:timers/promises";
+import { experimental_readRawConfig as readRawConfig } from "wrangler";
 import {
   account,
   answers,
@@ -26,22 +27,19 @@ import { addCacheRule, addResponseHeaderRule } from "./rules.ts";
 
 /** wrangler.jsonc under the live check's names. */
 const writeConfig = (extra: Record<string, unknown> = {}) => {
-  const config = JSON.parse(readFileSync("wrangler.jsonc", "utf8")) as {
-    d1_databases: ReadonlyArray<Record<string, string>>;
-    ratelimits: ReadonlyArray<{ namespace_id: string }>;
-  };
+  const { rawConfig: config } = readRawConfig({ config: "wrangler.jsonc" });
   writeFileSync(
     configFile,
     JSON.stringify({
       ...config,
       name: serviceName,
-      d1_databases: config.d1_databases.map((database) => ({
+      d1_databases: config.d1_databases?.map((database) => ({
         ...database,
         database_name: serviceName,
         database_id: need("LIVE_DATABASE_ID"),
       })),
       // Counters are shared by namespace across an account.
-      ratelimits: config.ratelimits.map((limit) => ({ ...limit, namespace_id: `9${limit.namespace_id}` })),
+      ratelimits: config.ratelimits?.map((limit) => ({ ...limit, namespace_id: `9${limit.namespace_id}` })),
       ...extra,
     }),
   );
