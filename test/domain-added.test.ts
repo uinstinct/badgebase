@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { domainVars, interceptPurges } from "./cdn.ts";
-import { createService } from "./service.ts";
+import { domainConfig, domainVars, interceptPurges } from "./cdn.ts";
+import { createService, serviceWorker } from "./service.ts";
 
 const { server, start, createSite, send } = createService();
 const { network, purged } = interceptPurges();
@@ -21,10 +21,7 @@ describe("adding a domain to a running service", () => {
     await server.update({
       root,
       workers: [
-        {
-          configPath: "test/wrangler.domain.jsonc",
-          vars: { ...domainVars, FRAGMENTS_URL: `${domainVars.FRAGMENTS_URL}/` },
-        },
+        await serviceWorker({ ...domainVars, FRAGMENTS_URL: `${domainVars.FRAGMENTS_URL}/` }, domainConfig),
       ],
     });
     await server.listen();

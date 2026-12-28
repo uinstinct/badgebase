@@ -15,6 +15,15 @@
     "checkJs": true,
     "skipLibCheck": true
   },
-  "include": ["worker-configuration.d.ts", "src", "includes", "test-site", "test", "live"],
+  "include": [
+    ".cloudflare/types",
+    "*.config.ts",
+    "wrangler-config.ts",
+    "src",
+    "includes",
+    "test-site",
+    "test",
+    "live"
+  ],
   "exclude": ["includes/script.js", "test-site/public"]
 }

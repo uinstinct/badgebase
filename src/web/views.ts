@@ -81,7 +81,7 @@ export const writeKeyNotice = ({ id, writeKey }: SiteKey) => html`
 </section>`;
 
 export const describeBadge = ({ link, image }: Badge) =>
-  image["alt"]?.trim() || link["title"]?.trim() || new URL(link["href"] ?? "").hostname;
+  image.alt?.trim() || link.title?.trim() || new URL(link.href ?? "").hostname;
 
 const badgeRow = (siteId: string, badge: Badge, index: number, count: number, focus: string) => {
   const name = describeBadge(badge);
@@ -96,8 +96,8 @@ const badgeRow = (siteId: string, badge: Badge, index: number, count: number, fo
     );
   };
   return html`<li class="badge">
-    <span class="thumb"><img src="${badge.image["src"] ?? ""}" alt="" loading="lazy"></span>
-    <span class="about"><strong>${name}</strong><a href="${badge.link["href"] ?? ""}" rel="noreferrer">${badge.link["href"] ?? ""}</a></span>
+    <span class="thumb"><img src="${badge.image.src ?? ""}" alt="" loading="lazy"></span>
+    <span class="about"><strong>${name}</strong><a href="${badge.link.href ?? ""}" rel="noreferrer">${badge.link.href ?? ""}</a></span>
     <span class="actions">
       ${move("up", index === 0)}${move("down", index === count - 1)}
       ${form(

@@ -2,7 +2,7 @@ import { cache, env } from "cloudflare:workers";
 import { Effect, Layer, Schedule } from "effect";
 import { FragmentPublisher } from "../fragment-publisher.ts";
 
-// Domain mode, switched on by configuration alone (docs/domain-mode.md). wrangler.jsonc has none of these,
+// Domain mode, switched on by configuration alone (docs/domain-mode.md). cloudflare.config.ts has none of these,
 // so the generated types don't either.
 declare global {
   namespace Cloudflare {
@@ -38,7 +38,7 @@ export const fragmentsUrl = () => env.FRAGMENTS_URL?.replace(/\/+$/, "") || unde
 const storeNewest = async (bucket: R2Bucket, key: string, fragment: string, revision: number) => {
   for (let tries = 0; tries < 10; tries += 1) {
     const current = await bucket.head(key);
-    if (current && Number(current.customMetadata?.["revision"] ?? -1) >= revision) {
+    if (current && Number(current.customMetadata?.revision ?? -1) >= revision) {
       return;
     }
     const written = await bucket.put(key, fragment, {

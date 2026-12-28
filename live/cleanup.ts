@@ -25,7 +25,7 @@ await attempt("test site Worker", () => api("DELETE", `${account()}/workers/scri
 await attempt("service Worker", () =>
   api("DELETE", `${account()}/workers/scripts/${serviceName}?force=true`),
 );
-await attempt("custom domain", () => api("DELETE", `${bucket}/domains/custom/${process.env["LIVE_DOMAIN"]}`));
+await attempt("custom domain", () => api("DELETE", `${bucket}/domains/custom/${process.env.LIVE_DOMAIN}`));
 await attempt("bucket contents", async () => {
   // Listed a page at a time, so list again until nothing is left.
   const list = () => api<ReadonlyArray<{ key: string }>>("GET", `${bucket}/objects?per_page=1000`);

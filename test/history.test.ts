@@ -2,7 +2,16 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createService, snippet } from "./service.ts";
 
 // One Site here takes over 100 writes, so this service is configured with a higher write limit.
-const { server, start, createSite, send } = createService({}, "test/wrangler.history.jsonc");
+const { server, start, createSite, send } = createService(
+  {},
+  // As an operator who allows more writes would have it.
+  {
+    ratelimits: [
+      { name: "CREATE_LIMIT", namespace_id: "1001", simple: { limit: 10, period: 60 } },
+      { name: "WRITE_LIMIT", namespace_id: "1002", simple: { limit: 1000, period: 60 } },
+    ],
+  },
+);
 
 beforeAll(start);
 afterAll(() => server.close());
