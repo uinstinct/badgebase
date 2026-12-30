@@ -6,8 +6,8 @@ const attributes = (values: Badge["link"]) =>
     .map(([name, value]) => ` ${name}="${escapeHtml(value)}"`)
     .join("");
 
-const item = ({ link, image }: Badge) =>
-  `<li class="badgebase-item"><a${attributes(link)}><img${attributes(image)}></a></li>`;
+const item = ({ link, image, text = "" }: Badge) =>
+  `<li class="badgebase-item"><a${attributes(link)}>${image ? `<img${attributes(image)}>` : escapeHtml(text)}</a></li>`;
 
 /** How long one Badge takes to move on by one place in the Marquee, and the width of that place. */
 const marqueeSeconds = 4;
@@ -23,7 +23,7 @@ const styles = (preset: Exclude<Preset, "plain">, id: string, count: number) => 
   const reset =
     `${list}{list-style:none;margin:0;padding:0}` +
     `${item}{box-sizing:border-box;list-style:none;margin:0;padding:0}` +
-    `${link}{display:block}` +
+    `${link}{display:block;text-align:center;overflow-wrap:anywhere}` +
     `${image}{display:block;box-sizing:border-box;margin:0;padding:0;border:0;max-width:100%;object-fit:contain}`;
   const row = (height: string) =>
     `${list}{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:1rem}` +
@@ -35,8 +35,8 @@ const styles = (preset: Exclude<Preset, "plain">, id: string, count: number) => 
       return (
         reset +
         row("2.5rem") +
-        `${image}{filter:grayscale(1);opacity:.6;transition:filter .2s,opacity .2s}` +
-        `${link}:hover img,${link}:focus-visible img{filter:none;opacity:1}`
+        `${link}{filter:grayscale(1);opacity:.6;transition:filter .2s,opacity .2s}` +
+        `${link}:hover,${link}:focus-visible{filter:none;opacity:1}`
       );
     case "full-colour":
       return reset + row("3.375rem");
@@ -44,7 +44,7 @@ const styles = (preset: Exclude<Preset, "plain">, id: string, count: number) => 
       return (
         reset +
         `${list}{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(13rem,100%),1fr));gap:.75rem}` +
-        `${item}{min-width:0;padding:.75rem;border:1px solid rgba(128,128,128,.3);border-radius:.5rem}` +
+        `${item}{display:grid;grid-template-columns:minmax(0,1fr);align-items:center;min-width:0;padding:.75rem;border:1px solid rgba(128,128,128,.3);border-radius:.5rem}` +
         `${image}{width:100%;height:3.5rem}`
       );
     case "marquee": {

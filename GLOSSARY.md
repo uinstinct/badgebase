@@ -25,7 +25,7 @@ The embed markup a **Launch Platform** hands out, as pasted by an **Owner**.
 _Avoid_: Badge link, embed code
 
 **Badge**:
-A linked image crediting a **Launch Platform**, derived from a **Snippet** and shown on a **Site**.
+A linked image, or linked text where that is what the **Launch Platform** hands out, crediting it; derived from a **Snippet** and shown on a **Site**.
 _Avoid_: Patch, batch, widget
 
 **Placeholder**:

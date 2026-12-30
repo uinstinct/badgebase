@@ -7,7 +7,8 @@ import { PasteTooLarge } from "./errors.ts";
 
 const pasteLimit = 1_048_576;
 
-const addresses = ({ link, image }: NewBadge) => JSON.stringify([link["href"], image["src"]]);
+/** What makes two Badges the same: where they link to, and what they show. */
+const identity = ({ link, image, text }: NewBadge) => JSON.stringify([link["href"], image?.["src"], text]);
 
 export const addSnippets = (key: SiteKey, paste: string) =>
   Effect.gen(function* () {
@@ -25,16 +26,16 @@ export const addSnippets = (key: SiteKey, paste: string) =>
     );
     return yield* change(key, (site) =>
       Effect.map(parse, (parsed) => {
-        const known = new Map(site.badges.map((badge) => [addresses(badge), badge]));
+        const known = new Map(site.badges.map((badge) => [identity(badge), badge]));
         const added: Array<Badge> = [];
         const unchanged: Array<Badge> = [];
         for (const pasted of parsed.badges) {
-          const existing = known.get(addresses(pasted));
+          const existing = known.get(identity(pasted));
           if (existing) {
             unchanged.push(existing);
           } else {
             const badge = new Badge({ id: crypto.randomUUID(), ...pasted });
-            known.set(addresses(badge), badge);
+            known.set(identity(badge), badge);
             added.push(badge);
           }
         }
