@@ -104,14 +104,26 @@ describe("errors", () => {
 });
 
 describe("many writes at once, within the limit", () => {
-  it("keeps every one", async () => {
+  let siteId: string;
+  let statuses: number[];
+
+  // The local runtime serializes the writes, so allow time for the full batch on CI.
+  beforeAll(async () => {
     const { id, writeKey } = await createSite();
+    siteId = id;
     const responses = await Promise.all(
       Array.from({ length: 50 }, (_, index) =>
         send(writeKey, "POST", `/sites/${id}/badges`, { snippets: featured(`b${index}`) }),
       ),
     );
-    expect(responses.map((response) => response.status)).toEqual(responses.map(() => 200));
-    expect((await markup(id)).match(/<li /g)).toHaveLength(50);
+    statuses = responses.map((response) => response.status);
+  }, 30_000);
+
+  it("accepts every write", () => {
+    expect(statuses).toEqual(Array(50).fill(200));
+  });
+
+  it("publishes every Badge", async () => {
+    expect((await markup(siteId)).match(/<li /g)).toHaveLength(50);
   });
 });
