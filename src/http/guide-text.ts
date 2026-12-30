@@ -25,7 +25,8 @@ Bodies are JSON, with Content-Type: application/json.
     POST ${api}/sites/SITE_ID/badges
     {"snippets": "<a href=\\"https://example.com/p\\"><img src=\\"https://example.com/badge.svg\\" alt=\\"Featured\\"></a>"}
 
-Paste Snippets exactly as given, many at once if you like, up to 1 MB. A Badge is a link containing an image.
+Paste Snippets exactly as given, many at once if you like, up to 1 MB. A Badge is a link containing
+an image or, if the Launch Platform gives a plain text link, text. It has an "image" or a "text" accordingly.
 Addresses must be absolute HTTPS. Scripts, event handlers and styles are removed;
 target="_blank" and loading="lazy" are kept if the Snippet has them. The answer lists what was
 "added", "unchanged" (already there, so retrying is safe) and "rejected", with a reason for each.

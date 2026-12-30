@@ -118,6 +118,53 @@ describe("a real Snippet", () => {
   });
 });
 
+describe("a text link", () => {
+  const hotools = '<a href="https://hotools.com/" title="HoTools - Online Tools Directory">HoTools</a>';
+
+  it("is a Badge, shown as it was given", async () => {
+    const { add, fragment } = await newSite();
+    const { added, rejected } = await add(hotools);
+    expect(rejected).toEqual([]);
+    expect(added).toEqual([
+      {
+        id: expect.any(String),
+        link: { href: "https://hotools.com/", title: "HoTools - Online Tools Directory" },
+        text: "HoTools",
+      },
+    ]);
+    expect(await fragment()).toBe(`<ul class="badgebase"><li class="badgebase-item">${hotools}</li></ul>`);
+  });
+
+  it("keeps its place among images, and is unchanged when retried", async () => {
+    const { add } = await newSite();
+    const { added } = await add(`${hotools}${good}<a href="${href}">Platform</a>`);
+    expect(added.map(({ link }) => link["href"])).toEqual(["https://hotools.com/", href, href]);
+    expect(await add(hotools)).toMatchObject({ added: [], unchanged: [added[0]] });
+  });
+
+  it("keeps only its text, escaped", async () => {
+    const { add, fragment } = await newSite();
+    await add(
+      `<a href="${href}">\n <b onclick="x()">Ho</b>Tools<br>&lt;script&gt; &amp; <script>x()</script><style>x</style></a>`,
+    );
+    expect(await fragment()).toContain(`<a href="${href}">HoTools &lt;script&gt; &amp;</a>`);
+  });
+
+  it.each([
+    [
+      "text",
+      `<p><a href="${href}">Featured <div></p>on Platform</a></div>`,
+      { text: "Featured on Platform" },
+    ],
+    ["an image", `<p><a href="${href}">Featured <div></p><img src="${src}"></a></div>`, { image: { src } }],
+  ])("split by misnested tags before %s is one Badge", async (_name, snippet, shown) => {
+    const { add } = await newSite();
+    const { added, rejected } = await add(snippet);
+    expect(rejected).toEqual([]);
+    expect(added).toEqual([{ id: expect.any(String), link: { href }, ...shown }]);
+  });
+});
+
 describe("a bad Snippet", () => {
   it.each([
     ["a relative link", `<a href="/p/me"><img src="${src}"></a>`, "link address"],
@@ -145,12 +192,15 @@ describe("a bad Snippet", () => {
       `<a href="${href}"><img src="${src}" srcset="${src} 1x,b.png"></a>`,
       "image address",
     ],
-    ["no image", `<a href="${href}">Featured on Platform</a>`, "no image"],
+    ["neither image nor text", `<a href="${href}"> <svg><text>x</text></svg></a>`, "empty"],
+    ["text and an HTTP link", `<a href="http://a.example">Platform</a>`, "link address"],
+    ["text and a javascript: link", `<a href="javascript:alert(1)">Platform</a>`, "link address"],
+    ["Markdown inside a link", `<a href="${href}">![Featured](${src})</a>`, "Markdown"],
     ["no link", `<img src="${src}">`, "not inside a link"],
     ["only a script", `<script src="https://a.example/w.js"></script>`, "script"],
     ["only an iframe", `<iframe src="https://a.example/b"></iframe>`, "iframe"],
-    ["only text", "Featured on Platform", "No link with an image"],
-    ["only a comment-like tag", "<div></div>", "No link with an image"],
+    ["only text", "Featured on Platform", "No link with an image or text"],
+    ["only a comment-like tag", "<div></div>", "No link with an image or text"],
   ])("with %s is rejected with a reason", async (_name, snippet, reason) => {
     const { add, fragment } = await newSite();
     const result = await add(snippet);
